@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write  # Trusted Publishing：换取 OIDC token 必需
 
 env:
   DOTNET_NOLOGO: true
@@ -54,6 +55,15 @@ jobs:
           Write-Host "artifacts 目录共 $($files.Count) 个文件："
           $files | ForEach-Object { Write-Host ("  {0}  ({1:N0} bytes)" -f $_.Name, $_.Length) }
 
+      # Trusted Publishing：用 GitHub OIDC token 换 NuGet.org 短期密钥（约 1 小时），
+      # 不再使用长期 NUGET_API_KEY secret。需在 nuget.org → Trusted Publishing 配置策略：
+      # repository owner: cuiwenyuan / repository: DotNet.Util / workflow: publish-nuget.yml
+      - name: NuGet login (Trusted Publishing)
+        uses: NuGet/login@v1
+        id: login  # 短期密钥经 outputs.NUGET_API_KEY 输出，必须带 id 供下游步骤引用
+        with:
+          user: troy.cui
+
       # 坑：`dotnet nuget push "目录/*.nupkg"` 不会展开「带目录路径」的通配符，
       # 会把整串当字面文件名 → 报 "File does not exist (./artifacts/*.nupkg)"。
       # 实测只有「不带目录部分的 *.nupkg（在当前目录下）」或「带 ** 的模式」才会被展开。
@@ -61,8 +71,10 @@ jobs:
       # 版本已存在而失败（版本号是日期制，同一天重跑必然重复）。
       - name: Push packages to NuGet.org
         shell: pwsh
+        # NuGet/login@v1 只把短期 API key 放在 outputs.NUGET_API_KEY，不会自动配置凭据；
+        # 须经 step env 映射后以 --api-key 传入，否则 push 未认证必 401/403（Copilot review 指出）。
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           $ErrorActionPreference = 'Continue'
           $packages = @(Get-ChildItem -Path ./artifacts -Filter *.nupkg -File)
@@ -80,8 +92,9 @@ jobs:
 
       - name: Push symbols to NuGet.org
         shell: pwsh
+        # 与包推送同源：符号服务器同样要求认证，短期 API key 来自 login 步骤输出。
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           $ErrorActionPreference = 'Continue'
           $symbols = @(Get-ChildItem -Path ./artifacts -Filter *.snupkg -File)
