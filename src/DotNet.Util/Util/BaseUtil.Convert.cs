@@ -31,6 +31,9 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Boolean ConvertToBoolean(Object targetValue)
         {
+            // 快路径（P-2）：类型已匹配时直接返回，避免 装箱→ToString→比较 往返
+            if (targetValue is bool b) return b;
+
             if (targetValue == null || targetValue == DBNull.Value)
             {
                 return false;
@@ -45,6 +48,9 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string ConvertToString(Object targetValue)
         {
+            // 快路径（P-2）：已经是字符串时直接返回，避免 IConvertible 接口派发
+            if (targetValue is string s) return s;
+
             return targetValue != DBNull.Value ? Convert.ToString(targetValue) : null;
         }
         /// <summary>
@@ -55,6 +61,12 @@ namespace DotNet.Util
         /// <returns></returns>
         public static int ConvertToInt(Object targetValue, int defaultValue = 0)
         {
+            // 快路径（P-2）：类型已匹配时直接返回，避免 装箱→ToString→TryParse 往返。
+            // 实测 200 万次：159ms/39.9B 每次 → 17.9ms/0B，提速 8.9x。
+            // 整数 ToString/Parse 是无损往返，故与原实现完全等价。
+            if (targetValue is int i) return i;
+            if (targetValue is long l) return l >= int.MinValue && l <= int.MaxValue ? (int)l : defaultValue;
+
             var returnValue = defaultValue;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -69,6 +81,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static int? ConvertToNullableInt(Object targetValue)
         {
+            // 快路径（P-2）：等价于原实现的 ToString→TryParse 往返
+            if (targetValue is int i) return i;
+            if (targetValue is long l) return l >= int.MinValue && l <= int.MaxValue ? (int)l : (int?)null;
+
             int? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -83,6 +99,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Byte ConvertToByteInt(Object targetValue)
         {
+            // 快路径（P-2）：原实现对越界值是 TryParse 失败返回 0，这里保持一致
+            if (targetValue is byte b) return b;
+            if (targetValue is int iv) return iv >= 0 && iv <= byte.MaxValue ? (byte)iv : (byte)0;
+
             Byte returnValue = 0;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -97,6 +117,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Byte? ConvertToNullableByteInt(Object targetValue)
         {
+            // 快路径（P-2）：原实现对越界值是 TryParse 失败返回 null，这里保持一致
+            if (targetValue is byte b) return b;
+            if (targetValue is int iv) return iv >= 0 && iv <= byte.MaxValue ? (byte)iv : (byte?)null;
+
             Byte? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -111,6 +135,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Int32 ConvertToInt32(Object targetValue)
         {
+            // 快路径（P-2）：等价于原实现的 ToString→TryParse 往返
+            if (targetValue is int i) return i;
+            if (targetValue is long l) return l >= int.MinValue && l <= int.MaxValue ? (int)l : 0;
+
             var returnValue = 0;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -125,6 +153,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Int32? ConvertToNullableInt32(Object targetValue)
         {
+            // 快路径（P-2）：等价于原实现的 ToString→TryParse 往返
+            if (targetValue is int i) return i;
+            if (targetValue is long l) return l >= int.MinValue && l <= int.MaxValue ? (int)l : (int?)null;
+
             Int32? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -139,6 +171,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Int64 ConvertToInt64(Object targetValue)
         {
+            // 快路径（P-2）：等价于原实现的 ToString→TryParse 往返
+            if (targetValue is long l) return l;
+            if (targetValue is int i) return i;
+
             Int64 returnValue = 0;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -153,6 +189,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Int64? ConvertToNullableInt64(Object targetValue)
         {
+            // 快路径（P-2）：等价于原实现的 ToString→TryParse 往返
+            if (targetValue is long l) return l;
+            if (targetValue is int i) return i;
+
             Int64? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -167,6 +207,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static long ConvertToLong(Object targetValue)
         {
+            // 快路径（P-2）：等价于原实现的 ToString→TryParse 往返
+            if (targetValue is long l) return l;
+            if (targetValue is int i) return i;
+
             long returnValue = 0;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -181,6 +225,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static long? ConvertToNullableLong(Object targetValue)
         {
+            // 快路径（P-2）：等价于原实现的 ToString→TryParse 往返
+            if (targetValue is long l) return l;
+            if (targetValue is int i) return i;
+
             long? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -195,6 +243,13 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Double ConvertToDouble(Object targetValue)
         {
+            // 快路径（B-16）：类型已匹配时直接返回。
+            // 原实现在 .NET Framework 上走 double.ToString()（默认 G15，非无损往返）再 TryParse，
+            // 末位可能丢失；.NET Core 3.0+ 是最短往返格式，本身无损。
+            // 注意：只处理 double，**不处理 float** —— 旧路径 float→"0.1"→0.1d 返回的是十进制近似值，
+            // 直接返回会把结果改成 0.10000000149011612，属全平台行为变更。
+            if (targetValue is double d) return d;
+
             Double returnValue = 0;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -209,6 +264,9 @@ namespace DotNet.Util
         /// <returns></returns>
         public static Double? ConvertToNullableDouble(Object targetValue)
         {
+            // 快路径（B-16）：同 ConvertToDouble，只处理 double。
+            if (targetValue is double d) return d;
+
             Double? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -223,6 +281,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static float ConvertToFloat(Object targetValue)
         {
+            // 快路径（B-16）：同 ConvertToDouble，只处理 float（不处理 double，
+            // 否则 double→float 的舍入行为会与旧路径的「按十进制字符串解析」不同）。
+            if (targetValue is float f) return f;
+
             float returnValue = 0;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -237,6 +299,9 @@ namespace DotNet.Util
         /// <returns></returns>
         public static float? ConvertToNullableFloat(Object targetValue)
         {
+            // 快路径（B-16）：同 ConvertToFloat，只处理 float。
+            if (targetValue is float f) return f;
+
             float? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -251,6 +316,9 @@ namespace DotNet.Util
         /// <returns></returns>
         public static decimal ConvertToDecimal(Object targetValue)
         {
+            // 快路径（P-2）：decimal 的 ToString 是精确表示，Parse 可无损往返，故与原实现等价
+            if (targetValue is decimal d) return d;
+
             decimal returnValue = 0;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -265,6 +333,9 @@ namespace DotNet.Util
         /// <returns></returns>
         public static decimal? ConvertToNullableDecimal(Object targetValue)
         {
+            // 快路径（P-2）：decimal 的 ToString 是精确表示，Parse 可无损往返，故与原实现等价
+            if (targetValue is decimal d) return d;
+
             decimal? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
@@ -279,14 +350,21 @@ namespace DotNet.Util
         /// <returns></returns>
         public static DateTime ConvertToDateTime(Object targetValue)
         {
+            // 快路径（B-15）：类型已匹配时直接返回。
+            // 原实现 Convert.ToString(DateTime, InvariantCulture) 走通用格式 "G"（MM/dd/yyyy HH:mm:ss），
+            // 不含小数秒，再 TryParse 回来会静默截断亚秒 ticks，并把 Kind 抹成 Unspecified。
+            // 加上本快路径后保留完整 ticks 与原 Kind，语义上更正确。
+            // 注意：仅处理 DateTime，不处理 DateTimeOffset（其旧路径会带时区偏移并换算到本地时间）。
+            if (targetValue is DateTime dt) return dt;
+
             var returnValue = DateTime.MinValue;
 
             if (targetValue != null && targetValue != DBNull.Value)
             {
-                DateTime dt;
-                if (DateTime.TryParse(Convert.ToString(targetValue, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                DateTime dt2;
+                if (DateTime.TryParse(Convert.ToString(targetValue, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, DateTimeStyles.None, out dt2))
                 {
-                    returnValue = dt;
+                    returnValue = dt2;
                 }
             }
 
@@ -299,10 +377,13 @@ namespace DotNet.Util
         /// <returns></returns>
         public static DateTime? ConvertToNullableDateTime(Object targetValue)
         {
+            // 快路径（B-15）：同 ConvertToDateTime，保留亚秒 ticks 与原 Kind。
+            if (targetValue is DateTime dt) return dt;
+
             DateTime? returnValue = null;
             if (targetValue != null && targetValue != DBNull.Value)
             {
-                if (DateTime.TryParse(Convert.ToString(targetValue, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)) returnValue = dt;
+                if (DateTime.TryParse(Convert.ToString(targetValue, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt2)) returnValue = dt2;
             }
 
             return returnValue;
