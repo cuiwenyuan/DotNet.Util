@@ -99,7 +99,8 @@ namespace DotNet.Util
         /// <returns>地址</returns>
         public static string GetMacAddress(bool single = true)
         {
-            var result = string.Empty;
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+            var sb = PoolUtil.StringBuilder.Get();
 
             var macAddress = string.Empty;
             var macAddressList = GetMacAddressList().OrderBy(ip => ip).Take(2).ToList();
@@ -118,18 +119,17 @@ namespace DotNet.Util
                         macAddress.Substring(10, 2));
                     if (single)
                     {
-                        result = macAddress;
+                        sb.Append(macAddress);
                         break;
                     }
                     else
                     {
-                        result += macAddress + ";";
+                        sb.Append(macAddress);
+                        sb.Append(';');
                     }
                 }
             }
-            result = result.TrimEnd(';');
-
-            return result;
+            return sb.Return().TrimEnd(';');
         }
 
         /// <summary>

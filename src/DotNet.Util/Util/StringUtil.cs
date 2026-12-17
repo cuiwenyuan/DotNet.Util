@@ -42,7 +42,8 @@ namespace DotNet.Util
                 return string.Empty;
             }
 
-            var result = string.Empty;
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+            var sb = PoolUtil.StringBuilder.Get();
             foreach (var t in search)
             {
                 // 转义 LIKE 通配符 [% _] 与单引号，避免语法错误/注入
@@ -51,16 +52,19 @@ namespace DotNet.Util
                     .Replace("%", "[%]")
                     .Replace("_", "[_]")
                     .Replace("'", "''");
-                result += field + " LIKE '%" + ch + "%' AND ";
+                sb.Append(field);
+                sb.Append(" LIKE '%");
+                sb.Append(ch);
+                sb.Append("%' AND ");
             }
 
-            if (!result.IsNullOrEmpty())
+            var text = sb.Return();
+            if (!text.IsNullOrEmpty())
             {
-                result = result.Substring(0, result.Length - 5);
+                text = text.Substring(0, text.Length - 5);
             }
 
-            result = "(" + result + ")";
-            return result;
+            return "(" + text + ")";
         }
         #endregion
 
@@ -317,23 +321,24 @@ namespace DotNet.Util
         public static string ArrayToList(string[] ids, string separativeSign)
         {
             var rowCount = 0;
-            var result = string.Empty;
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+            var sb = PoolUtil.StringBuilder.Get();
             foreach (var id in ids)
             {
                 rowCount++;
-                result += separativeSign + id + separativeSign + ",";
+                sb.Append(separativeSign);
+                sb.Append(id);
+                sb.Append(separativeSign);
+                sb.Append(',');
             }
 
             if (rowCount == 0)
             {
-                result = "";
+                sb.Return(false);
+                return "";
             }
-            else
-            {
-                result = result.TrimEnd(',');
-            }
-
-            return result;
+            // 去掉末尾逗号，与原 result.TrimEnd(',') 等价（末尾只可能是单个逗号）
+            return sb.Return().TrimEnd(',');
         }
 
         /// <summary>
@@ -344,13 +349,19 @@ namespace DotNet.Util
         /// <returns>结果字符串</returns>
         public static string RepeatString(string targetString, int repeatCount)
         {
-            var result = string.Empty;
+            if (repeatCount <= 0 || targetString == null) return string.Empty;
+
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型。
+            // 仅在总长度不会溢出 int 时预分配容量，避免与原实现的失败模式产生差异。
+            var sb = PoolUtil.StringBuilder.Get();
+            var total = (long)targetString.Length * repeatCount;
+            if (total <= int.MaxValue) sb.EnsureCapacity((int)total);
             for (var i = 0; i < repeatCount; i++)
             {
-                result += targetString;
+                sb.Append(targetString);
             }
 
-            return result;
+            return sb.Return();
         }
 
         /// <summary>

@@ -101,20 +101,22 @@ namespace DotNet.Util
         /// <returns>字符加</returns>
         public new string PlusSign(params string[] values)
         {
-            var result = string.Empty;
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+            var sb = PoolUtil.StringBuilder.Get();
             for (var i = 0; i < values.Length; i++)
             {
-                result += values[i] + " + ";
+                sb.Append(values[i]);
+                sb.Append(" + ");
             }
-            if (!result.IsNullOrEmpty())
+            if (sb.Length > 0)
             {
-                result = result.Substring(0, result.Length - 3);
+                // 去掉末尾多余的 " + "（3 个字符），与原 Substring(0, Length - 3) 等价
+                var text = sb.ToString(0, sb.Length - 3);
+                sb.Return(false);
+                return text;
             }
-            else
-            {
-                result = " + ";
-            }
-            return result;
+            sb.Return(false);
+            return " + ";
         }
         #endregion
 

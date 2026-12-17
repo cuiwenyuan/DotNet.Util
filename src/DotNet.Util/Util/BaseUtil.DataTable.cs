@@ -66,22 +66,25 @@ namespace DotNet.Util
         /// <returns>字段值字符串</returns>
         public static string FieldToList(DataTable dt, string name)
         {
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+            var sb = PoolUtil.StringBuilder.Get();
+            sb.Append("'");
             var rowCount = 0;
-            var result = "'";
             foreach (DataRow dr in dt.Rows)
             {
                 rowCount++;
-                result += dr[name] + "', '";
+                sb.Append(dr[name]);
+                sb.Append("', '");
             }
             if (rowCount == 0)
             {
-                result = "''";
+                sb.Return(false);
+                return "''";
             }
-            else
-            {
-                result = result.Substring(0, result.Length - 3);
-            }
-            return result;
+            // 去掉末尾多余的 "', '"（3 个字符），与原 result.Substring(0, result.Length - 3) 等价
+            var text = sb.ToString(0, sb.Length - 3);
+            sb.Return(false);
+            return text;
         }
         #endregion
 
@@ -94,7 +97,17 @@ namespace DotNet.Util
         /// <returns>字段值数组</returns>
         public static string[] FieldToArray(DataTable dt, string field)
         {
-            return dt.Select().Select(n => n[field].ToString()).Distinct<string>().Where(t => !t.IsNullOrEmpty()).ToArray();
+            // 修复 P-8：原实现 dt.Select() 会为整表构建一次行数组（含排序/索引引擎开销），
+            // 这里直接遍历 dt.Rows，输出与原实现完全一致（保持首次出现顺序、Ordinal 去重、丢弃空串）。
+            var result = new List<string>();
+            var exists = new HashSet<string>();
+            foreach (DataRow dr in dt.Rows)
+            {
+                var value = dr[field].ToString();
+                if (value.IsNullOrEmpty()) continue;
+                if (exists.Add(value)) result.Add(value);
+            }
+            return result.ToArray();
         }
         #endregion
 

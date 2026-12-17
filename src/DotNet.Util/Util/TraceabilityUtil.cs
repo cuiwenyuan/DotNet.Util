@@ -85,12 +85,8 @@ namespace DotNet.Util
             var newarr = new char[arr.Length];
             Array.Copy(arr, x, newarr, 0, len - x);
             Array.Copy(arr, 0, newarr, len - x, x);
-            var newKey = "";
-            foreach (var c in newarr)
-            {
-                newKey += c;
-            }
-            return newKey;
+            // 修复 P-7：循环内不再逐次 newKey +=，改为 char[] 一次成型（等价于 new string(newarr)）
+            return new string(newarr);
         }
 
         /// <summary>
@@ -113,12 +109,8 @@ namespace DotNet.Util
             var newarr = new char[arr.Length];
             Array.Copy(arr, x, newarr, 0, len - x);
             Array.Copy(arr, 0, newarr, len - x, x);
-            var newKey = "";
-            foreach (var c in newarr)
-            {
-                newKey += c;
-            }
-            return UnConvert(newKey, key);
+            // 修复 P-7：循环内不再逐次 newKey +=，改为 char[] 一次成型（等价于 new string(newarr)）
+            return UnConvert(new string(newarr), key);
         }
 
         /// <summary>

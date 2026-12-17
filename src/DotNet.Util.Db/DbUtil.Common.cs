@@ -164,11 +164,13 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string GetWhereString(this IDbHelper dbHelper, List<KeyValuePair<string, object>> parameters, string relation)
         {
-            var result = string.Empty;
             if (parameters == null)
             {
-                return result;
+                return string.Empty;
             }
+
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+            var sb = PoolUtil.StringBuilder.Get();
 
             foreach (var parameter in parameters)
             {
@@ -179,7 +181,9 @@ namespace DotNet.Util
 
                 if (parameter.Value == null)
                 {
-                    result += parameter.Key + " IS NULL" + relation;
+                    sb.Append(parameter.Key);
+                    sb.Append(" IS NULL");
+                    sb.Append(relation);
                     continue;
                 }
 
@@ -192,24 +196,36 @@ namespace DotNet.Util
                             .Select(t => SqlSafe(Convert.ToString(t)))
                             .Select(t => "'" + t + "'")
                             .ToList();
-                        result += parameter.Key + " IN (" + string.Join(",", safeValues) + ")" + relation;
+                        sb.Append(parameter.Key);
+                        sb.Append(" IN (");
+                        sb.Append(string.Join(",", safeValues));
+                        sb.Append(")");
+                        sb.Append(relation);
                     }
                     else
                     {
-                        result += parameter.Key + " IS NULL" + relation;
+                        sb.Append(parameter.Key);
+                        sb.Append(" IS NULL");
+                        sb.Append(relation);
                     }
                     continue;
                 }
 
-                result += parameter.Key + " = " + dbHelper.GetParameter(parameter.Key) + relation;
-
+                sb.Append(parameter.Key);
+                sb.Append(" = ");
+                sb.Append(dbHelper.GetParameter(parameter.Key));
+                sb.Append(relation);
             }
 
-            if (result.Length > 0)
+            if (sb.Length > 0)
             {
-                result = result.Substring(0, result.Length - relation.Length);
+                // 去掉末尾多余的 relation，与原 result.Substring(0, result.Length - relation.Length) 等价
+                var text = sb.ToString(0, sb.Length - relation.Length);
+                sb.Return(false);
+                return text;
             }
-            return result;
+            sb.Return(false);
+            return string.Empty;
         }
         #endregion
 
@@ -237,7 +253,8 @@ namespace DotNet.Util
         /// <returns>字符串</returns>
         public static string GetWhereString(this IDbHelper dbHelper, ref string[] names, Object[] values, string relation)
         {
-            var result = string.Empty;
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+            var sb = PoolUtil.StringBuilder.Get();
             var subSqlQuery = string.Empty;
             for (var i = 0; i < names.Length; i++)
             {
@@ -287,14 +304,19 @@ namespace DotNet.Util
                         // 这里操作，就会有些重复了，不应该进行处理
                         // values[i] = this.SqlSafe(values[i].ToString());
                     }
-                    result += subSqlQuery + relation;
+                    sb.Append(subSqlQuery);
+                    sb.Append(relation);
                 }
             }
-            if (result.Length > 0)
+            if (sb.Length > 0)
             {
-                result = result.Substring(0, result.Length - relation.Length);
+                // 去掉末尾多余的 relation，与原 result.Substring(0, result.Length - relation.Length) 等价
+                var text = sb.ToString(0, sb.Length - relation.Length);
+                sb.Return(false);
+                return text;
             }
-            return result;
+            sb.Return(false);
+            return string.Empty;
         }
         #endregion
 

@@ -61,15 +61,19 @@ namespace DotNet.Util
                         {
                             //全部小写
                             var array = fieldName.ToLower().Split(fieldDelimiter.ToCharArray());
+                            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+                            var sb = PoolUtil.StringBuilder.Get();
                             foreach (var t in array)
                             {
                                 //万一多个分隔符连续，会有空值产生
                                 if (!string.IsNullOrWhiteSpace(t))
                                 {
                                     //首字母大写
-                                    result += t.Substring(0, 1).ToUpper() + t.Substring(1);
+                                    sb.Append(t.Substring(0, 1).ToUpper());
+                                    sb.Append(t.Substring(1));
                                 }
                             }
+                            result = sb.Return();
                         }
                         else if (allEnglishLetterUpperCaseToLowerCaseEnabled && IsAllEnglishLetterUpperCase(fieldName))
                         {
