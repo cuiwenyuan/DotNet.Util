@@ -3,7 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
+#if !NETFRAMEWORK
+// AllowNullAttribute 只在 .NET Core 3.0+ / netstandard2.1+ 的 BCL 里存在。
+// net4x 上没有它，而 Microsoft.TestPlatform.CoreUtilities / PlatformAbstractions /
+// Newtonsoft.Json(net45) 各自声明了一份 internal 副本 → [AllowNull] 会绑定到不可访问的副本，
+// 报 CS0122「AllowNullAttribute 不可访问，因为它具有一定的保护级别」。
 using System.Diagnostics.CodeAnalysis;
+#endif
 using DotNet.Util;
 
 namespace DotNet.Util.Tests.Db
@@ -74,7 +80,9 @@ namespace DotNet.Util.Tests.Db
 
         public FakeDbCommand? LastCommand { get; private set; }
 
+#if !NETFRAMEWORK
         [AllowNull]
+#endif
         public override string ConnectionString { get; set; } = string.Empty;
 
         public override string Database => "Test";
@@ -117,7 +125,9 @@ namespace DotNet.Util.Tests.Db
             _connection = connection;
         }
 
+#if !NETFRAMEWORK
         [AllowNull]
+#endif
         public override string CommandText { get; set; } = string.Empty;
 
         public override int CommandTimeout { get; set; }
@@ -177,10 +187,14 @@ namespace DotNet.Util.Tests.Db
 
         public override bool IsNullable { get; set; }
 
+#if !NETFRAMEWORK
         [AllowNull]
+#endif
         public override string ParameterName { get; set; } = string.Empty;
 
+#if !NETFRAMEWORK
         [AllowNull]
+#endif
         public override string SourceColumn { get; set; } = string.Empty;
 
         public override object? Value { get; set; }

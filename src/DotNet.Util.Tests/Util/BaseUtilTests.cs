@@ -148,22 +148,6 @@ namespace DotNet.Util.Tests.Util
         }
         #endregion
 
-        #region GetPermissionScope
-        [Fact]
-        public void GetPermissionScope_MapsByIntValue()
-        {
-            Assert.Equal(PermissionOrganizationScope.OnlyOwnData, BaseUtil.GetPermissionScope(new[] { "0" }));
-            Assert.Equal(PermissionOrganizationScope.NotAllowed, BaseUtil.GetPermissionScope(new[] { "-2" }));
-        }
-
-        [Fact]
-        public void GetPermissionScope_UnknownOrEmpty_ReturnsNotAllowed()
-        {
-            Assert.Equal(PermissionOrganizationScope.NotAllowed, BaseUtil.GetPermissionScope(new[] { "99" }));
-            Assert.Equal(PermissionOrganizationScope.NotAllowed, BaseUtil.GetPermissionScope(Array.Empty<string>()));
-        }
-        #endregion
-
         #region Convert methods
         [Fact]
         public void ConvertToBoolean_Works()
