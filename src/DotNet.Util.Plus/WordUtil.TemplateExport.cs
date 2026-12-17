@@ -36,6 +36,12 @@ namespace DotNet.Util
         //在NPOI中，每厘米对应的长度数值
         private const int NPOI_PICTURE_LENGTH_EVERY_CM = 360144;
 
+        #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
+        // 模式串、RegexOptions、timeout 与原实现逐字一致，匹配语义不变。
+        private static readonly Regex PlaceholderRegex =
+            new(@"\{.+?\}", RegexOptions.None, TimeSpan.FromSeconds(1));
+        #endregion
+
         /// <summary>
         /// 从模板文件读取
         /// </summary>
@@ -198,9 +204,7 @@ namespace DotNet.Util
                     if (tmplRowCells.Count <= 0) continue;
                     //不含有占位符
                     var first_cell_text = tmplRowCells[0].GetText();
-                    string regEx = @"\{.+?\}";
-                    Regex r = new Regex(regEx, RegexOptions.None, TimeSpan.FromSeconds(1));
-                    var matched = r.IsMatch(first_cell_text);
+                    var matched = PlaceholderRegex.IsMatch(first_cell_text);
                     if (!matched) continue;
 
 
@@ -272,9 +276,7 @@ namespace DotNet.Util
             }
 
             //用正则判断段落里是否含有占位符
-            string regEx = @"\{.+?\}";
-            Regex r = new Regex(regEx, RegexOptions.None, TimeSpan.FromSeconds(1));
-            var matched = r.IsMatch(paragraph.Text);
+            var matched = PlaceholderRegex.IsMatch(paragraph.Text);
             if (!matched)
             {
                 return;
@@ -294,7 +296,7 @@ namespace DotNet.Util
                     }
 
                     //再次用正则判断段落里是否含有占位符
-                    matched = r.IsMatch(paragraph.Text);
+                    matched = PlaceholderRegex.IsMatch(paragraph.Text);
                     if (!matched)
                     {
                         return;

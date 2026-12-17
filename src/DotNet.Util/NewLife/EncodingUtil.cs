@@ -12,6 +12,20 @@ namespace DotNet.Util
     /// </summary>
     public static partial class EncodingUtil
     {
+        #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
+        // 模式串与原实现逐字一致，匹配语义不变。
+        private static readonly Regex Utf8DetectionRegex = new(@"\A("
+            + @"[\x09\x0A\x0D\x20-\x7E]"            // ASCII
+            + @"|[\xC2-\xDF][\x80-\xBF]"            // 不太长的2字节
+            + @"|\xE0[\xA0-\xBF][\x80-\xBF]"        // 排除太长
+            + @"|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}" // 连续的3字节
+            + @"|\xED[\x80-\x9F][\x80-\xBF]"        // 排除代理
+            + @"|\xF0[\x90-\xBF][\x80-\xBF]{2}"     // 1~3
+            + @"|[\xF1-\xF3][\x80-\xBF]{3}"         // 4~15
+            + @"|\xF4[\x80-\x8F][\x80-\xBF]{2}"     // 16
+            + @")*\z");
+        #endregion
+
         #region 编码检测
         /// <summary>检测文件编码</summary>
         /// <param name="filename">文件名</param>
@@ -292,16 +306,7 @@ namespace DotNet.Util
             // UTF-8
             // 使用正则检测，参考http://www.w3.org/International/questions/qa-forms-utf-8
             var potentiallyMangledString = Encoding.ASCII.GetString(data);
-            var reg = new Regex(@"\A("
-                + @"[\x09\x0A\x0D\x20-\x7E]"            // ASCII
-                + @"|[\xC2-\xDF][\x80-\xBF]"            // 不太长的2字节
-                + @"|\xE0[\xA0-\xBF][\x80-\xBF]"        // 排除太长
-                + @"|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}" // 连续的3字节
-                + @"|\xED[\x80-\x9F][\x80-\xBF]"        // 排除代理
-                + @"|\xF0[\x90-\xBF][\x80-\xBF]{2}"     // 1~3
-                + @"|[\xF1-\xF3][\x80-\xBF]{3}"         // 4~15
-                + @"|\xF4[\x80-\x8F][\x80-\xBF]{2}"     // 16
-                + @")*\z");
+            var reg = Utf8DetectionRegex;
             if (reg.IsMatch(potentiallyMangledString))
             {
                 //Unfortunately, just the fact that it CAN be UTF-8 doesn't tell you much about probabilities.

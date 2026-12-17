@@ -12,6 +12,13 @@ namespace DotNet.Util
     /// </summary>
     public partial class JsonUtil
     {
+        #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
+        // 模式串与 RegexOptions 与原实现逐字一致，匹配语义不变。
+        private static readonly Regex TableNameRegex = new(@"(?<={)[^:]+(?=:\[)", RegexOptions.IgnoreCase);
+
+        private static readonly Regex RowRegex = new(@"(?<={)[^}]+(?=})");
+        #endregion
+
         #region json 处理
 
         /// <summary>
@@ -317,7 +324,7 @@ namespace DotNet.Util
             //转换json格式
             json = json.Replace(",\"", "*\"").Replace("\":", "\"#");
             //取出表名   
-            var rg = new Regex(@"(?<={)[^:]+(?=:\[)", RegexOptions.IgnoreCase);
+            var rg = TableNameRegex;
             var strName = rg.Match(json).Value;
             DataTable tb = null;
             //去除表名   
@@ -325,7 +332,7 @@ namespace DotNet.Util
             json = json.Substring(0, json.IndexOf("]", StringComparison.OrdinalIgnoreCase));
 
             //获取数据   
-            rg = new Regex(@"(?<={)[^}]+(?=})");
+            rg = RowRegex;
             var mc = rg.Matches(json);
             for (var i = 0; i < mc.Count; i++)
             {

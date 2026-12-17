@@ -17,6 +17,10 @@ namespace DotNet.Business
 
     public partial class WebUtil
     {
+        // P-4 补漏：常量模式，静态化避免每次调用重新解析模式串并构建自动机
+        // 模式串与原实现逐字一致（"[&]{2,}" 无转义字符，普通串与逐字串等价）
+        private static readonly Regex DoubleAmpersandRegex = new("[&]{2,}", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+
         #region public static string BuildUrl(string url, string paramText, string paramValue)
         /// <summary>
         /// url里有key的值，就替换为value,没有的话就追加.构造Url的参数
@@ -29,7 +33,7 @@ namespace DotNet.Business
         {
             //修复：paramText 需 Regex.Escape 防止参数名含正则元字符时替换失效；paramValue 需 URL 编码避免破坏 URL 结构；Regex 加超时防 ReDoS
             var reg = new Regex($"{Regex.Escape(paramText)}=[^&]*", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
-            var reg1 = new Regex("[&]{2,}", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            var reg1 = DoubleAmpersandRegex;
             var _url = reg.Replace(url, "");
             //_url = reg1.Replace(_url, "");
             var paramValueEncoded = Uri.EscapeDataString(paramValue ?? string.Empty);

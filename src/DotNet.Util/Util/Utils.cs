@@ -24,6 +24,13 @@ namespace DotNet.Util
     /// </summary>
     public partial class Utils
     {
+        #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
+        // 模式串与 RegexOptions 与原实现逐字一致，匹配语义不变。
+        private static readonly Regex BrRegex = new(@"(\r\n)", RegexOptions.IgnoreCase);
+
+        private static readonly Regex HtmlTagKeepBrPImgRegex = new(@"</?(?!br|/?p|img)[^>]*>", RegexOptions.IgnoreCase);
+        #endregion
+
 #if NET462_OR_GREATER
         /// <summary>
         /// 得到正则编译参数设置
@@ -184,7 +191,7 @@ namespace DotNet.Util
         {
             Match m = null;
 
-            var regexBr = new Regex(@"(\r\n)", RegexOptions.IgnoreCase);
+            var regexBr = BrRegex;
 
             for (m = regexBr.Match(str); m.Success; m = m.NextMatch())
             {
@@ -1439,9 +1446,7 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string GetTextFromHtml(string html)
         {
-            var regEx = new Regex(@"</?(?!br|/?p|img)[^>]*>", RegexOptions.IgnoreCase);
-
-            return regEx.Replace(html, "");
+            return HtmlTagKeepBrPImgRegex.Replace(html, "");
         }
 
         /// <summary>

@@ -30,6 +30,38 @@ namespace DotNet.Util
         /// </summary>
         public static string Float = @"^[+|-]?\d*\.?\d*$";// 浮点数正则表达式
 
+        #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
+        // 原实现在方法体内 new Regex(...)，每次调用都要重新解析模式串、构建自动机；
+        // 其中 IsDateTime 的模式串约 1000 字符且被 DbUtil.ToDbTime 逐个日期参数调用，开销最重。
+        // 改为 static readonly 复用同一个实例。模式串、RegexOptions、timeout 均与原实现逐字一致，匹配语义不变。
+        private static readonly Regex Ipv6FullRegex =
+            new(@"^([\da-f]{1,4}:){7}[\da-f]{1,4}$", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        private static readonly Regex Ipv6CompressedRegex =
+            new(@"^([\da-f]{1,4}:){0,5}::([\da-f]{1,4}:){0,5}[\da-f]{1,4}$", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        private static readonly Regex DateTimeRegex =
+            new(@"(((^((1[8-9]\d{2})|([2-9]\d{3}))([-\/\._])(10|12|0?[13578])([-\/\._])(3[01]|[12][0-9]|0?[1-9]))|(^((1[8-9]\d{2})|([2-9]\d{3}))([-\/\._])(11|0?[469])([-\/\._])(30|[12][0-9]|0?[1-9]))|(^((1[8-9]\d{2})|([2-9]\d{3}))([-\/\._])(0?2)([-\/\._])(2[0-8]|1[0-9]|0?[1-9]))|(^([2468][048]00)([-\/\._])(0?2)([-\/\._])(29))|(^([3579][26]00)([-\/\._])(0?2)([-\/\._])(29))|(^([1][89][0][48])([-\/\._])(0?2)([-\/\._])(29))|(^([2-9][0-9][0][48])([-\/\._])(0?2)([-\/\._])(29))|(^([1][89][2468][048])([-\/\._])(0?2)([-\/\._])(29))|(^([2-9][0-9][2468][048])([-\/\._])(0?2)([-\/\._])(29))|(^([1][89][13579][26])([-\/\._])(0?2)([-\/\._])(29))|(^([2-9][0-9][13579][26])([-\/\._])(0?2)([-\/\._])(29)))((\s+(0?[1-9]|1[012])(:[0-5]\d){0,2}(\s[AP]M))?$|(\s+([01]\d|2[0-3])(:[0-5]\d){0,2})?$))",
+                RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        private static readonly Regex EmailRegex =
+            new(@"^([\p{L}0-9_\-\.]+)@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.)|(([\p{L}0-9\-]+\.)+))([\p{L}]{2,}|[0-9]{1,3})(\]?)$",
+                RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        private static readonly Regex EmailLooseRegex =
+            new(@"[\w-]+@([\w-]+\.)+[\w-]+", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        private static readonly Regex MobileRegex =
+            new(@"^1(3[0-9]|4[56789]|5[0-35-9]|6[2567]|7[012345678]|8[0123456789]|9[1389])\d{8}$",
+                RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        private static readonly Regex UserNameRegex = new(@"^[0-9a-zA-Z._@]{3,30}$");
+
+        private static readonly Regex LetterOrIsDigitRegex = new(@"^[0-9a-zA-Z]{3,30}$");
+
+        private static readonly Regex RealNameRegex = new(@"[\u4e00-\u9fa5]{2,}");
+        #endregion
+
         /// <summary>
         /// 匹配是否是ipV4地址
         /// </summary>
@@ -87,14 +119,12 @@ namespace DotNet.Util
             {
                 pattern = @"^([\da-f]{1,4}:){7}[\da-f]{1,4}$";
 
-                var regex = new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(1));
-                return regex.IsMatch(ipAddress);
+                return Ipv6FullRegex.IsMatch(ipAddress);
             }
             else
             {
                 pattern = @"^([\da-f]{1,4}:){0,5}::([\da-f]{1,4}:){0,5}[\da-f]{1,4}$";
-                var regex1 = new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(1));
-                return regex1.IsMatch(ipAddress);
+                return Ipv6CompressedRegex.IsMatch(ipAddress);
             }
         }
 
@@ -301,10 +331,7 @@ namespace DotNet.Util
             if (!string.IsNullOrWhiteSpace(expression))
             {
                 expression = expression.Trim();
-                var reg =
-                    new Regex(
-                        @"(((^((1[8-9]\d{2})|([2-9]\d{3}))([-\/\._])(10|12|0?[13578])([-\/\._])(3[01]|[12][0-9]|0?[1-9]))|(^((1[8-9]\d{2})|([2-9]\d{3}))([-\/\._])(11|0?[469])([-\/\._])(30|[12][0-9]|0?[1-9]))|(^((1[8-9]\d{2})|([2-9]\d{3}))([-\/\._])(0?2)([-\/\._])(2[0-8]|1[0-9]|0?[1-9]))|(^([2468][048]00)([-\/\._])(0?2)([-\/\._])(29))|(^([3579][26]00)([-\/\._])(0?2)([-\/\._])(29))|(^([1][89][0][48])([-\/\._])(0?2)([-\/\._])(29))|(^([2-9][0-9][0][48])([-\/\._])(0?2)([-\/\._])(29))|(^([1][89][2468][048])([-\/\._])(0?2)([-\/\._])(29))|(^([2-9][0-9][2468][048])([-\/\._])(0?2)([-\/\._])(29))|(^([1][89][13579][26])([-\/\._])(0?2)([-\/\._])(29))|(^([2-9][0-9][13579][26])([-\/\._])(0?2)([-\/\._])(29)))((\s+(0?[1-9]|1[012])(:[0-5]\d){0,2}(\s[AP]M))?$|(\s+([01]\d|2[0-3])(:[0-5]\d){0,2})?$))");
-                result = reg.IsMatch(expression);
+                result = DateTimeRegex.IsMatch(expression);
 
                 //加强判断 Troy.Cui 2016-07-02
                 if (!result)
@@ -332,8 +359,7 @@ namespace DotNet.Util
                     @"^([\p{L}0-9_\-\.]+)@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.)|(([\p{L}0-9\-]+\.)+))([\p{L}]{2,}|[0-9]{1,3})(\]?)$";
                 // const string regexString =
                 //    @"^\\w+((-\\w+)|(\\.\\w+))*\\@[A-Za-z0-9]+((\\.|-)[A-Za-z0-9]+)*\\.[A-Za-z0-9]+$";
-                var regex = new Regex(regexString, RegexOptions.None, TimeSpan.FromSeconds(1));
-                result = regex.IsMatch(email);
+                result = EmailRegex.IsMatch(email);
             }
             return result;
         }
@@ -357,8 +383,7 @@ namespace DotNet.Util
             }
             else
             {
-                var regex = new Regex("[\\w-]+@([\\w-]+\\.)+[\\w-]+", RegexOptions.None, TimeSpan.FromSeconds(1));
-                if (!regex.IsMatch(email))
+                if (!EmailLooseRegex.IsMatch(email))
                 {
                     result = false;
                 }
@@ -383,8 +408,7 @@ namespace DotNet.Util
                 //根据最新号码段更新 https://www.qqzeng.com/article/phone.html 2021.07.22
                 //const string regexString = @"^1([38][0-9]|4[579]|5[0-3,5-9]|6[6]|7[0135678]|9[89])\d{8}$";
                 const string regexString = @"^1(3[0-9]|4[56789]|5[0-35-9]|6[2567]|7[012345678]|8[0123456789]|9[1389])\d{8}$";
-                var regex = new Regex(regexString, RegexOptions.None, TimeSpan.FromSeconds(1));
-                result = regex.IsMatch(mobile);
+                result = MobileRegex.IsMatch(mobile);
             }
 
             return result;
@@ -461,8 +485,7 @@ namespace DotNet.Util
                 userName = string.Empty;
             }
             const string regexString = @"^[0-9a-zA-Z._@]{3,30}$";
-            var regex = new Regex(regexString);
-            return regex.IsMatch(userName);
+            return UserNameRegex.IsMatch(userName);
         }
 
         /// <summary>
@@ -477,8 +500,7 @@ namespace DotNet.Util
                 letterOrIsDigit = string.Empty;
             }
             const string regexString = @"^[0-9a-zA-Z]{3,30}$";
-            var regex = new Regex(regexString);
-            return regex.IsMatch(letterOrIsDigit);
+            return LetterOrIsDigitRegex.IsMatch(letterOrIsDigit);
         }
 
         /// <summary>
@@ -522,8 +544,7 @@ namespace DotNet.Util
             }
             realName = realName.Trim();
             const string regexString = @"[\u4e00-\u9fa5]{2,}";
-            var regex = new Regex(regexString);
-            return regex.IsMatch(realName);
+            return RealNameRegex.IsMatch(realName);
         }
 
         /// <summary>
