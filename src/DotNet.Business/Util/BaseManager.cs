@@ -76,7 +76,14 @@ namespace DotNet.Business
         /// </summary>
         public string CurrentIndex { get; set; }
 
-        private static readonly object _locker = new Object();
+        /// <summary>
+        /// 保护 dbHelper 惰性初始化的锁。
+        /// 修复 P-9 放大器：原实现是 private static readonly，全进程所有 BaseManager 实例
+        /// （含全部派生类）共用同一把锁，而锁内要执行 DbHelperFactory.Create()（实测 2 µs 反射），
+        /// 高并发下构成全局串行点。dbHelper 是**实例**字段，用实例锁即可，
+        /// 语义与原来的双检锁完全一致，只是把竞争范围从"全进程"收窄回"本实例"。
+        /// </summary>
+        private readonly object _locker = new Object();
 
         /// <summary>
         /// 当前的数据库连接

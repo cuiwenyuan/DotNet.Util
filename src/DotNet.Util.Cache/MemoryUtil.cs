@@ -294,6 +294,10 @@ namespace DotNet.Util
         /// <param name="state"></param>
         private static void MyCallback(object cacheKey, object cacheValue, EvictionReason reason, object state)
         {
+            // 修复 B-3：与 NET462 分支 CacheItemRemovedCallback 保持一致，
+            // 缓存淘汰回调在未开启缓存日志时不应无条件拼串并写日志。
+            if (!BaseSystemInfo.LogCache) return;
+
             var sb = PoolUtil.StringBuilder.Get();
             sb.Append(
             string.Format("Cache Key: {0} invalid at {1} with reason {2}",
@@ -341,7 +345,12 @@ namespace DotNet.Util
         public static IList<string> SearchByRegex(string pattern)
         {
             var cacheKeys = GetAllKeys();
-            var l = cacheKeys.Where(k => Regex.IsMatch(k, pattern, RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.IgnoreCase)).ToList();
+            // 修复 P-10：原实现在 LINQ Where 内逐 key 调静态 Regex.IsMatch(k, pattern, options)，
+            // 每次都要走 Regex 内部缓存（默认仅 15 条，多 pattern 场景会反复重建）；
+            // 改为在循环外显式构建一次 Regex 实例并复用于全部 key。
+            // 匹配选项与原实现完全一致（Singleline | Compiled | IgnoreCase），行为不变。
+            var regex = new Regex(pattern, RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            var l = cacheKeys.Where(k => regex.IsMatch(k)).ToList();
             return l.AsReadOnly();
         }
 
@@ -376,21 +385,67 @@ namespace DotNet.Util
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var cacheType = Cache.GetType();
+
+            // 路径 1：早期版本 MemoryCache 直接持有 _entries
             var entriesField = cacheType.GetField("_entries", flags);
-            if (entriesField != null)
+            if (entriesField != null && entriesField.GetValue(Cache) is IDictionary directEntries)
             {
-                return entriesField.GetValue(Cache) as IDictionary;
+                return directEntries;
             }
-            var coherentStateField = cacheType.GetField("_coherentState", flags);
-            var coherentState = coherentStateField?.GetValue(Cache);
-            if (coherentState == null)
+
+            // 路径 2：_coherentState（MemoryCache+CoherentState）
+            var coherentState = cacheType.GetField("_coherentState", flags)?.GetValue(Cache);
+            if (coherentState != null)
             {
-                return null;
+                var coherentType = coherentState.GetType();
+
+                // 2a：旧版 CoherentState._entries / EntriesCollection
+                if (coherentType.GetField("_entries", flags)?.GetValue(coherentState) is IDictionary legacyFieldEntries)
+                {
+                    return legacyFieldEntries;
+                }
+                if (coherentType.GetProperty("EntriesCollection", flags)?.GetValue(coherentState) is IDictionary legacyPropertyEntries)
+                {
+                    return legacyPropertyEntries;
+                }
+
+                // 2b：修复 B-12。Microsoft.Extensions.Caching.Memory 8.x / 10.x 已把条目拆成
+                // _stringEntries（string 键）与 _nonStringEntries（非 string 键）两个 ConcurrentDictionary，
+                // 不再有 _entries / EntriesCollection。原实现在这些版本上反射拿不到任何东西，
+                // 静默返回 null → GetAllKeys() 返回空列表 → SearchByRegex 返回空 → RemoveByRegex 静默不删任何缓存。
+                var stringEntries = coherentType.GetField("_stringEntries", flags)?.GetValue(coherentState) as IDictionary;
+                var nonStringEntries = coherentType.GetField("_nonStringEntries", flags)?.GetValue(coherentState) as IDictionary;
+                if (stringEntries != null || nonStringEntries != null)
+                {
+                    var merged = new Dictionary<object, object>();
+                    if (stringEntries != null)
+                    {
+                        foreach (DictionaryEntry entry in stringEntries)
+                        {
+                            merged[entry.Key] = entry.Value;
+                        }
+                    }
+                    if (nonStringEntries != null)
+                    {
+                        foreach (DictionaryEntry entry in nonStringEntries)
+                        {
+                            merged[entry.Key] = entry.Value;
+                        }
+                    }
+                    return merged;
+                }
             }
-            var coherentType = coherentState.GetType();
-            var coherentEntries = coherentType.GetField("_entries", flags)?.GetValue(coherentState)
-                                  ?? coherentType.GetProperty("EntriesCollection", flags)?.GetValue(coherentState);
-            return coherentEntries as IDictionary;
+
+            // 修复 B-12：反射路径全部失败时不再静默返回 null。
+            // 静默返回 null 会让 RemoveByRegex 看起来执行成功、实际一条缓存都没删，
+            // 这类失效在生产环境极难定位，因此这里改为显式抛异常。
+            throw new InvalidOperationException(
+                $"无法从 {cacheType.FullName}（程序集 {cacheType.Assembly.GetName().Name} {cacheType.Assembly.GetName().Version}）" +
+                "反射取得内部缓存条目集合，已尝试：MemoryCache._entries、" +
+                "CoherentState._entries、CoherentState.EntriesCollection、" +
+                "CoherentState._stringEntries / CoherentState._nonStringEntries。" +
+                "当前 Microsoft.Extensions.Caching.Memory 版本的内部结构可能已变更，" +
+                "GetAllKeys / SearchByRegex / RemoveByRegex 无法工作，请升级本方法以适配新的内部结构。");
         }
 #endif
     }

@@ -917,13 +917,18 @@ namespace DotNet.Util
             var sb = PoolUtil.StringBuilder.Get();
             if (dbParameters != null && dbParameters.Length > 0)
             {
-                // 倒序排列，避免相同前缀的参数被误替换
-                var list = dbParameters.OrderByDescending(t => t.ParameterName);
-                foreach (var parameter in list)
+                // 修复 B-6：原实现逐参数执行 commandText.Replace(name, valueString)，
+                // 若某个参数的值里含有另一个参数名，后续替换会把它二次破坏
+                // （例如 @b 的值是 '@a'，先替换 @b 插入 '@a'，再替换 @a 就会破坏刚插入的内容）。
+                // 改为「先收集名称→值映射，再对原始 commandText 做一次 Regex.Replace 扫描」，
+                // Regex.Replace 的替换结果不会被再次扫描匹配，因此不存在二次替换。
+                var replacements = new Dictionary<string, string>(StringComparer.Ordinal);
+                var names = new List<string>(dbParameters.Length);
+                foreach (var parameter in dbParameters)
                 {
-                    var valueString = "";
                     var name = parameter.ParameterName;
                     var value = parameter.Value;
+                    string valueString;
                     if (value is Byte[] bv)
                     {
                         valueString = "'" + BitConverter.ToString(bv) + "'";
@@ -942,9 +947,24 @@ namespace DotNet.Util
                     }
                     if (commandType.Equals("StoredProcedure", StringComparison.OrdinalIgnoreCase))
                     {
-                        sb.Append($"({name} = {value})");
+                        // 修复 B-6：原实现此处追加的是 value（未加引号、未格式化，Byte[] 会输出类型名），
+                        // 与 valueString 的口径不一致，改为统一使用 valueString。
+                        sb.Append($"({name} = {valueString})");
                     }
-                    commandText = commandText.Replace(name, valueString);
+                    // 参数名为空时原实现 Replace("", x) 会把 x 插到每个字符之间，属明显错误行为，这里跳过
+                    if (string.IsNullOrEmpty(name)) continue;
+                    // 同名参数保留首个，与原实现「首个替换生效、后续找不到名字而无效」一致
+                    if (replacements.ContainsKey(name)) continue;
+                    replacements[name] = valueString;
+                    names.Add(name);
+                }
+
+                if (replacements.Count > 0)
+                {
+                    // 按长度降序，保证长名优先命中（@id2 先于 @id），与原实现的倒序意图一致
+                    names.Sort((x, y) => y.Length.CompareTo(x.Length));
+                    var pattern = string.Join("|", names.Select(System.Text.RegularExpressions.Regex.Escape));
+                    commandText = System.Text.RegularExpressions.Regex.Replace(commandText, pattern, m => replacements[m.Value]);
                 }
             }
             return $"[{commandType}] {commandText}{sb.Return()}";
