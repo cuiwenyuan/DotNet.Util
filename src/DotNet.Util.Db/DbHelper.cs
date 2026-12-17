@@ -16,6 +16,12 @@ namespace DotNet.Util
     /// DbHelper
     /// 数据库访问层基础类。
     ///
+    /// ⚠️ 线程安全（B-9）：本类的连接、命令、事务、数据适配器都保存在**实例字段**里
+    /// （_dbConnection / DbCommand / _dbTransaction / DbDataAdapter），MustCloseConnection 与
+    /// InTransaction 也是实例状态，因此**一个 DbHelper 实例不能被多个线程同时使用**。
+    /// 每个线程（或每次请求）请通过 DbHelperFactory.Create() 取自己的实例；
+    /// 仓内 BaseManager.DbHelper、BasePage.DbHelper 都是按实例惰性创建的，没有静态共享。
+    ///
     /// 修改记录
     ///
     ///     2013.02.04 版本：3.3 JiRiGaLa 解决并发问题。
@@ -163,20 +169,22 @@ namespace DotNet.Util
         /// <returns>字符加</returns>
         public virtual string PlusSign(params string[] values)
         {
-            var result = string.Empty;
+            // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
+            var sb = PoolUtil.StringBuilder.Get();
             foreach (var t in values)
             {
-                result += t + PlusSign();
+                sb.Append(t);
+                sb.Append(PlusSign());
             }
-            if (!result.IsNullOrEmpty())
+            if (sb.Length > 0)
             {
-                result = result.Substring(0, result.Length - 3);
+                // 去掉末尾多余的 PlusSign()（" + " 共 3 个字符），与原 Substring(0, Length - 3) 等价
+                var text = sb.ToString(0, sb.Length - 3);
+                sb.Return(false);
+                return text;
             }
-            else
-            {
-                result = PlusSign();
-            }
-            return result;
+            sb.Return(false);
+            return PlusSign();
         }
         #endregion
 
@@ -212,6 +220,14 @@ namespace DotNet.Util
         /// </summary>
         /// <param name="connectionString">数据库连接字符串</param>
         /// <returns>数据库连接</returns>
+        /// <remarks>
+        /// ⚠️ B-7：本方法**不检查 InTransaction**，会无条件 Close + Dispose 旧连接。
+        /// 若在 BeginTransaction() 之后调用本方法（或 GetDbConnection(connectionString)），
+        /// 事务所属的连接会被静默销毁，留下一个连接已释放的 _dbTransaction，
+        /// 后续命令绑定该事务将抛异常或出现不可预期行为。
+        /// 注意 Dispose() 是检查 !InTransaction 的，两者语义不一致。
+        /// 事务期间请勿调用本方法；需要换连接串时应先提交或回滚事务。
+        /// </remarks>
         public virtual IDbConnection Open(string connectionString)
         {
             // 若是空的话才打开，不可以，每次应该打开新的数据库连接才对，这样才能保证不是一个数据库连接上执行的

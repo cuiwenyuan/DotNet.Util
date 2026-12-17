@@ -54,6 +54,15 @@ namespace DotNet.Util
         /// </summary>
         /// <param name="connectionString">数据库连接字符串</param>
         /// <returns>数据库连接</returns>
+        /// <remarks>
+        /// ⚠️ B-7：与同步的 Open(string) 一样，本方法**不检查 InTransaction**，
+        /// 会无条件 Close + Dispose 旧连接。事务期间调用会静默销毁事务所属连接。
+        /// 事务期间请勿调用本方法。
+        ///
+        /// ⚠️ B-8：方法名带 Async，但内部是 OpenAsync().GetAwaiter().GetResult() 同步阻塞，
+        /// 调用方拿不到真正的异步收益，且在同步上下文（如 ASP.NET Classic）下有死锁风险。
+        /// 本仓内没有任何调用点，仅作为公开 API 保留。
+        /// </remarks>
         public virtual IDbConnection OpenAsync(string connectionString)
         {
             //若是空的话才打开，不可以，每次应该打开新的数据库连接才对，这样才能保证不是一个数据库连接上执行的
