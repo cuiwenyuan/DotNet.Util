@@ -4,6 +4,7 @@
 
 using DotNet.Util;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
@@ -267,11 +268,10 @@ namespace DotNet.Model
             {
                 return null;
             }
-            foreach (DataRow dr in dt.Rows)
-            {
-                GetFrom(dr);
-                break;
-            }
+            // 修复 B-14：原实现 foreach + break 只是为了取第一行，
+            // 会额外分配 DataRow 枚举器（DataRowCollection 的枚举器是 IEnumerator 装箱）。
+            // 直接按索引取，与同文件 Create<T>(DataTable) 的 dt.Rows[0] 写法保持一致。
+            GetFrom(dt.Rows[0]);
             return this;
         }
 
@@ -377,6 +377,41 @@ namespace DotNet.Model
 
         #endregion
 
+        #region P-12 校验反射结果缓存
+        /// <summary>
+        /// 编码名 → Encoding 缓存。
+        /// 修复 P-12：原实现每次 GetLength 都要 Encoding.GetEncoding 查一次编码表。
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, Encoding> EncodingCache = new();
+
+        /// <summary>
+        /// 实体类型 →「属性 + 其 StringLengthAttribute」数组 的缓存。
+        /// 修复 P-12：原实现每次 IsValid 都要 GetProperties 枚举，循环内再 GetProperty(name) + GetCustomAttributes，
+        /// 反射开销与属性数成正比；这里按类型缓存一次，之后只做 GetValue。
+        /// 注意：仍然对每个属性调用 GetValue，与原实现一致（保留属性 getter 的副作用与异常行为）。
+        /// </summary>
+        private static readonly ConcurrentDictionary<Type, (PropertyInfo Property, StringLengthAttribute Attribute)[]> ValidPropertyCache = new();
+
+        private static (PropertyInfo Property, StringLengthAttribute Attribute)[] GetValidProperties(Type type)
+        {
+            return ValidPropertyCache.GetOrAdd(type, t =>
+            {
+                var properties = t.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+                var list = new List<(PropertyInfo, StringLengthAttribute)>(properties.Length);
+                foreach (var p in properties)
+                {
+                    // 与原实现完全一致：先 GetProperty(name)（可能为 null），再取特性数组的第一个
+                    var validObject = t.GetProperty(p.Name)?.GetCustomAttributes(typeof(StringLengthAttribute), false);
+                    var attribute = validObject != null && validObject.Length > 0
+                        ? (StringLengthAttribute)validObject[0]
+                        : null;
+                    list.Add((p, attribute));
+                }
+                return list.ToArray();
+            });
+        }
+        #endregion
+
         #region private int GetLength(string text, string encoding = "gb2312")
 
         /// <summary>
@@ -387,7 +422,8 @@ namespace DotNet.Model
         /// <returns>长度</returns>
         private int GetLength(string text, string encoding = "gb2312")
         {
-            return Encoding.GetEncoding(encoding).GetBytes(text).Length;
+            // 修复 P-12：编码按名缓存；encoding 为 null 时 GetEncoding 同样抛 ArgumentNullException，与原实现一致
+            return EncodingCache.GetOrAdd(encoding, Encoding.GetEncoding).GetBytes(text).Length;
         }
 
         #endregion
@@ -402,16 +438,16 @@ namespace DotNet.Model
         {
             var result = true;
             message = string.Empty;
-            foreach (var propertyInfo in GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            // 修复 P-12：属性与特性按类型缓存，不再每轮反射查找
+            foreach (var item in GetValidProperties(GetType()))
             {
-                var name = propertyInfo.Name;
+                var propertyInfo = item.Property;
                 var value = propertyInfo.GetValue(this, null);
                 if ((propertyInfo.PropertyType.IsValueType || propertyInfo.PropertyType.Name.StartsWith("String")) && value != null)
                 {
-                    var validObject = GetType().GetProperty(name)?.GetCustomAttributes(typeof(StringLengthAttribute), false);
-                    if (validObject != null && validObject.Length > 0)
+                    var stringLengthAttribute = item.Attribute;
+                    if (stringLengthAttribute != null)
                     {
-                        var stringLengthAttribute = (StringLengthAttribute)validObject[0];
                         if (stringLengthAttribute.MaximumLength < GetLength(value.ToString()))
                         {
                             result = false;
@@ -508,6 +544,21 @@ namespace DotNet.Model
         }
         #endregion
 
+        #region public static T Create<T>(IDataRow dr) 从自定义数据行创建实体
+        /// <summary>
+        /// 从自定义数据行创建实体
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="dr">自定义数据行</param>
+        /// <returns></returns>
+        public static T Create<T>(IDataRow dr) where T : BaseEntity, new()
+        {
+            var entity = Create<T>();
+            entity.GetFrom(dr);
+            return entity;
+        }
+        #endregion
+
         #region public static List<T> GetList<T>(DataTable dt)
         /// <summary>
         /// 获取List
@@ -521,7 +572,8 @@ namespace DotNet.Model
             {
                 return new List<T>();
             }
-            var ls = new List<T>();
+            // 修复 P-11：行数已知，预分配容量避免 List<T> 多次扩容与数组复制
+            var ls = new List<T>(dt.Rows.Count);
             foreach (DataRow dr in dt.Rows)
             {
                 ls.Add(Create<T>(dr));
@@ -542,9 +594,13 @@ namespace DotNet.Model
             var ls = new List<T>();
             if (dataReader != null && !dataReader.IsClosed)
             {
+                // 修复 P-3：整个结果集只建一次 DrDataReader，让它的「字段名 → 列序号」映射跨行复用。
+                // 原实现每行都走 Create<T>(dataReader, false) → GetFrom(IDataReader) → new DrDataReader(dataReader)，
+                // 列序映射每行都要重建，缓存完全用不上。
+                var dr = new DrDataReader(dataReader);
                 while (dataReader.Read())
                 {
-                    ls.Add(Create<T>(dataReader, false));
+                    ls.Add(Create<T>(dr));
                 }
                 dataReader.Close();
             }
