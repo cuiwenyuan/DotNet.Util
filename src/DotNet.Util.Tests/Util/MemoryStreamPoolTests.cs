@@ -79,12 +79,12 @@ namespace DotNet.Util.Tests.Util
         }
 
         [Fact]
-        public void Return_Null_ThrowsNullReferenceException()
+        public void Return_Null_ReturnsFalse()
         {
             var pool = new PoolUtil.MemoryStreamPool();
 
-            // 源码直接读取 ms.Capacity，未做 null 判断
-            Assert.Throws<NullReferenceException>(() => pool.Return(null!));
+            // P-1 修复时补了 null 守卫：归还 null 直接返回 false，不再抛 NullReferenceException
+            Assert.False(pool.Return(null!));
         }
 
         [Fact]

@@ -51,6 +51,8 @@ namespace DotNet.Util
             /// <returns></returns>
             public override Boolean Return(StringBuilder sb)
             {
+                if (sb == null) return false;
+
                 if (sb.Capacity > MaximumCapacity)
                 {
                     return false;
@@ -58,7 +60,11 @@ namespace DotNet.Util
 
                 sb.Clear();
 
-                return true;
+                // 修复 P-1：必须调用 base.Return 才会真正放回池内。
+                // NewLife 的 Pool<T>.Return 是 virtual 且其实现本身就是「写入热点槽/内部数组」，
+                // 覆写后若不调用 base，池永远为空，Get() 每次都会走 OnCreate() 新建实例，
+                // 使对象池完全失效（实测 272 B/次分配、池内驻留 0）。
+                return base.Return(sb);
             }
         }
 
@@ -109,12 +115,15 @@ namespace DotNet.Util
             /// <returns></returns>
             public override Boolean Return(MemoryStream ms)
             {
+                if (ms == null) return false;
+
                 if (ms.Capacity > MaximumCapacity) return false;
 
                 ms.Position = 0;
                 ms.SetLength(0);
 
-                return true;
+                // 修复 P-1：同 StringBuilderPool，必须调用 base.Return 才会真正放回池内。
+                return base.Return(ms);
             }
         }
 
