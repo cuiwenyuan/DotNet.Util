@@ -7,9 +7,19 @@
 - CS0579：勿把 `OutputPath`/`IntermediateOutputPath` 指到工程树内（glob 进 `*.AssemblyAttributes.cs` → 多工程批量爆）。临时目录放工程树外。
 - 沙箱 `C:/` 根写被拒 → 重定向失败致 exit=1 误判；log/输出放工作区内。
 - Edit 工具禁并行改同文件（后写覆盖前写仍 success）→ 同文件多处编辑串行 + grep 复核。
+- **global.json 坑**：仓库根要求 SDK `10.0.400` + `rollForward: latestFeature`，本机只有 10.0.202/8.0.424/11.0.100 → 在仓库根跑 `dotnet build/test` 必报 "A compatible .NET SDK was not found"。**global.json 按当前工作目录向上查找**，故 `cd .workbuddy/tmp_pooltest`（内含 `10.0.202` + `latestMajor` 的 global.json）再用**绝对路径**指定 csproj 即可，**不要改仓库 global.json**。
+- ✅ `DotNet.Util.Tests` 编译错误已清（2026-12-16）：
+  ① 删掉 `Util/BaseUtilTests.cs` 的 `#region GetPermissionScope`（2 个 `[Fact]`）——`BaseUtil.GetPermissionScope` 与 `PermissionOrganizationScope` 全仓都不存在，只剩历史注释。
+  ② `Db/FakeDbProvider.cs` 的 4 处 `[AllowNull]` 用 `#if !NETFRAMEWORK` 包起来（含 `using System.Diagnostics.CodeAnalysis;`）。
+  **根因**：net4x 没有 BCL 的 `AllowNullAttribute`，而 net462 资产里 `Microsoft.TestPlatform.CoreUtilities` / `PlatformAbstractions` / `Newtonsoft.Json`(net45) 各声明了一份 **internal** 副本（`IsPublic=False`）→ `[AllowNull]` 绑定到不可访问副本报 CS0122。
+  裸删 `[AllowNull]` 会让 net8.0 新增 4 条 CS8765；`#if !NETFRAMEWORK` 两边都干净。
+- ⚠️ 独立验证工程 `.workbuddy/tmp_pooltest/`（引用 Release 编译产物做新旧对照）：必须显式加 `PackageReference System.Text.Encoding.CodePages 10.0.0` + `Microsoft.Extensions.Caching.Abstractions 10.0.0`，否则 `Utils..cctor`（`Utils.GbkEncoding`）与反射 `MemoryUtil.MyCallback` 会抛 `FileNotFoundException`（net8.0 引用程序集默认只给 8.0.0）。
 
 ## 二、测试基线与 flaky
 - 基线 1204 例（排除集成），全量 net8.0 ≈25~38s；MsgTests 40 例。
+- **2026-12-16 实测基线**：`dotnet test -f net8.0` → **1225 通过 / 111 失败 / 1 跳过 / 共 1337**，约 4~5 s。
+  111 个失败**全部**是 IntegrationTests（`DbUtilMethod`/`DbUtilQuery`/`DbUtilWrite`/`DbUtilAdvanced`/`DbHelper`/`SqlServerTestFixture`/`RedisUtil`/`QqwryUtil`），无外部依赖必 FAIL（预期）。
+  偶发 112 失败（多 1 个非集成用例）= flaky，**重跑即恢复**；改动只是编译期标注时别误判成回归。
 - `IntegrationTests`（SQL Server/Redis/QQWry）无外部依赖必 FAIL（预期）。SQL Server 集成可用（本机 1433/1434，Windows 集成免密）：`export DUP_TEST_SQLSERVER='Server=127.0.0.1,1433;Database=master;Trusted_Connection=True;TrustServerCertificate=True;'`
 - flaky 判据：失败点轮换=并行竞争。`HttpUtilTests`（临时端口，`WebException:(410)Gone`，单跑 8/8）、`CacheUtilTests.RemoveByRegex`（共享静态缓存，单跑 3/3）。
 - net48 勿一次跑整个 Db 命名空间（217 例）→ SIGTERM + stdout 空 + 退出码 1；net48 验证拆 filter（net8.0 无限制）。
@@ -20,7 +30,8 @@
 - 🟡 net48 测试宿主禁用 NewLife.Core `ToDecimal`/`ToDouble`（用例通过后宿主崩，返回值正确；`ToInt`/`Convert.ToDecimal` 正常；net8.0 正常）。升 11.18→11.19.2026.901 仍崩，升级健康（10 TFM+14 项目 0 错误）。`DefaultConvert.ToDecimal` 直调也崩 → 嫌疑 `stackalloc`+`Span<Char>`+Range 切片（net4x 靠 System.Memory 垫片）。注意 `Convert.ToDecimal(DBNull.Value)` 抛，不能裸换。仅供测试宿主，生产/net4x 用户不受影响。
 
 ## 四、CI 发版（publish-nuget.yml）
-- 触发 `push: tags: v*` + `workflow_dispatch`（用户手动、不打 tag）。Secret `NUGET_API_KEY` 勿打印。
+- 触发 `push: tags: v*` + `workflow_dispatch`（用户手动、不打 tag）。
+- ✅ 认证已改 **Trusted Publishing**（2026-12-02）：`permissions.id-token: write` + `NuGet/login@v1`（`id: login`，`user: troy.cui`）→ 短期 key 经 `steps.login.outputs.NUGET_API_KEY` 映射到 step env → push 用 `--api-key $env:NUGET_API_KEY`。**不再用 Secret `NUGET_API_KEY`**；login@v1 只输出 key、不自动配凭据，漏 `--api-key` 必 401/403（Copilot PR review 曾抓出，已修并发版验证通过）。概念：Trusted Publishing 消灭的是"手工保管长期密钥"，push 协议仍走 API key 认证，只是 key 由 OIDC 现换、约 1 小时有效。需在 nuget.org 配策略（owner/repo/workflow 名）。✅ 2026-12-02 修复后发版成功。
 - 版本 `VersionPrefix=1.2`+`VersionSuffix=$([DateTime]::Now.ToString('yyyy.MMdd'))`；PostgreSql 1.1（待统一）。同版本号不可覆盖重推。
 - 流程：`restore src/DotNet.Util.Publish.slnf`→`build -c Release --no-restore`→`pack --no-build -o ./artifacts`→列产物→push。**必须先 build 再 pack --no-build**（直接 pack 会在 net10.0 等编不出 DLL 只报 `not found on disk` 藏错误）。✅ 2026-09-18 首发 13 包成功。
 - 用 `.slnf`（仅 13 库工程，排除 `DotNet.Test`(net6.0)/`DotNet.Test.46` 硬引用未入 Git 的 Aspose/Spire）。
