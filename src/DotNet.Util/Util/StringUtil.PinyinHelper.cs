@@ -14,7 +14,8 @@ namespace DotNet.Util
     {
         #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
         // 注意：保持普通字符串字面量（而非逐字字符串），与原实现完全一致
-        private static readonly Regex ChineseCharRegex = new("^[\u4e00-\u9fa5]$");
+        // 统一加 1 秒超时，与 ValidateUtil 等文件里的静态正则一致（防御性，防止未来模式复杂化后 ReDoS）
+        private static readonly Regex ChineseCharRegex = new("^[\u4e00-\u9fa5]$", RegexOptions.None, TimeSpan.FromSeconds(1));
         #endregion
 
         #region P-5 静态拼音查表数据（避免每次调用重建 20902 字符表并做线性 IndexOf）

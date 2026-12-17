@@ -270,7 +270,7 @@ namespace DotNet.Model
             }
             // 修复 B-14：原实现 foreach + break 只是为了取第一行，
             // 会额外分配 DataRow 枚举器（DataRowCollection 的枚举器是 IEnumerator 装箱）。
-            // 直接按索引取，与同文件 Create<T>(DataTable) 的 dt.Rows[0] 写法保持一致。
+            // 直接按索引取；上方已判 dt == null 且 Rows.Count > 0，此处 dt.Rows[0] 不会越界。
             GetFrom(dt.Rows[0]);
             return this;
         }

@@ -82,6 +82,8 @@ namespace DotNet.Business
         /// （含全部派生类）共用同一把锁，而锁内要执行 DbHelperFactory.Create()（实测 2 µs 反射），
         /// 高并发下构成全局串行点。dbHelper 是**实例**字段，用实例锁即可，
         /// 语义与原来的双检锁完全一致，只是把竞争范围从"全进程"收窄回"本实例"。
+        /// 注意：本锁保护的是实例字段 dbHelper，所有派生类必须保持 dbHelper 为实例字段；
+        /// 若将来把 dbHelper 改为 static，须同步把本锁改回 static，否则双检锁失效。
         /// </summary>
         private readonly object _locker = new Object();
 

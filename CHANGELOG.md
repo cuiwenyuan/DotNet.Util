@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on "Keep a Changelog" and follows Semantic Versioning.
 
+## [Unreleased]
+
+### Changed
+- **`BaseUtil.ConvertToDouble` / `ConvertToFloat` / `ConvertToNullableDouble` / `ConvertToNullableFloat` 的行为变更（B-16）**：
+  当入参本身就是 `double` / `float` 时，快路径直接原样返回，不再经 `Convert.ToString` + `Double.TryParse(NumberStyles.Number)` 往返。
+  - 修复：绝对值极大/极小的有限值（如 `double.MaxValue`、`double.Epsilon`、`1e308`）在原实现下因指数形式不被 `NumberStyles.Number` 解析而**静默返回 0**，现保留原值。
+  - 行为变更：`NaN` / `+∞` / `-∞` 在原实现下同样解析失败返回 `0`，现原样返回 `NaN` / `±Infinity`。若下游用 `== 0` 判断"转换失败"，需改用 `Double.IsNaN` / `Double.IsInfinity` 显式判断。
+  - 非 `double` / `float` 入参（string / decimal / int / null / DBNull 等）行为完全不变。
+- **`MemoryUtil.GetAllKeys` / `SearchByRegex` / `RemoveByRegex` 的失败行为变更（B-12）**：
+  新增对 `Microsoft.Extensions.Caching.Memory` 8.x / 10.x 内部结构（`CoherentState._stringEntries` + `_nonStringEntries`）的反射适配，
+  修复了这些版本上 `RemoveByRegex` **静默不删任何缓存**的问题（用户角色缓存、消息队列缓存此前从未被清理）。
+  当所有反射路径均失败时，由原实现的静默返回空改为显式抛 `InvalidOperationException`（含程序集版本信息）。
+  调用方若依赖"匹配不到就静默跳过"，需留意未来 MemoryCache 内部结构再次变更时会抛出异常。
+
 ## [1.2.2026.918] - 2026-09-18
 
 ### Added
