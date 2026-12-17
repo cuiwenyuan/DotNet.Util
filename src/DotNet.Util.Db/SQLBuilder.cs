@@ -144,12 +144,57 @@ namespace DotNet.Util
             ReturnId = returnId;
         }
 
+        #region private static string TakeAndReturn(ref StringBuilder sb) 取出内容并归还对象池
+        /// <summary>
+        /// 取出字段内容并把 StringBuilder 归还对象池，同时把字段置 null。
+        /// 修复 B-5：原实现直接对字段调用 Return()，归还后字段仍指向池内实例，
+        /// 后续 SetWhere 等方法会读写已被他人取走的实例（use-after-return / 重复归还）。
+        /// </summary>
+        /// <param name="sb">池化 StringBuilder 字段</param>
+        /// <returns>构建器内容；字段为 null 时返回空串</returns>
+        private static string TakeAndReturn(ref StringBuilder sb)
+        {
+            if (sb == null)
+            {
+                return string.Empty;
+            }
+
+            var text = sb.Return();
+            sb = null;
+            return text;
+        }
+        #endregion
+
+        #region private static void ReturnUnused(ref StringBuilder sb) 归还本路径未使用的构建器
+        /// <summary>
+        /// 归还本条 SQL 路径没有用到的池化 StringBuilder，避免每次构建泄漏实例。
+        /// </summary>
+        /// <param name="sb">池化 StringBuilder 字段</param>
+        private static void ReturnUnused(ref StringBuilder sb)
+        {
+            if (sb == null)
+            {
+                return;
+            }
+
+            sb.Return(false);
+            sb = null;
+        }
+        #endregion
+
         #region private void Prepare() 获得数据库连接相关
         /// <summary>
         /// 获得数据库连接
         /// </summary>
         private void Prepare()
         {
+            // 修复 B-5：若上一次构建没有走到 End*（异常/中途放弃），
+            // 残留的池化 StringBuilder 会直接泄漏；这里先统一归还。
+            ReturnUnused(ref _insertValue);
+            ReturnUnused(ref _insertField);
+            ReturnUnused(ref _updateSql);
+            ReturnUnused(ref _whereSql);
+
             _sqlOperation = DbOperation.Update;
             CommandText = string.Empty;
             _tableName = string.Empty;
@@ -453,32 +498,31 @@ namespace DotNet.Util
         /// <returns>条件语句</returns>
         public void SetWhere(string whereSql)
         {
-            if (_whereSql == null || _whereSql.Length == 0)
+            // 修复 B-5：原实现在 _whereSql 为 null 时先调用 Return() 再重新 Get()，
+            // 属于无谓的归还/取用；且 Length==0 时归还后立刻重新取用同一个池内实例，
+            // 字段与池会同时持有它。改为：null 才新建，否则原地复用。
+            if (_whereSql == null)
             {
-                _whereSql.Return();
                 _whereSql = PoolUtil.StringBuilder.Get();
                 _whereSql.Append(" WHERE ");
-                if (whereSql.TrimStart().StartsWith("AND", StringComparison.OrdinalIgnoreCase))
-                {
-                    _whereSql.Append(whereSql.CutStart("AND"));
-                }
-                else
-                {
-                    _whereSql.Append(whereSql);
-                }
+            }
+            else if (_whereSql.Length == 0)
+            {
+                _whereSql.Append(" WHERE ");
             }
             else
             {
                 //修复：多次 SetWhere 时用 AND 连接，避免生成无分隔符的无效SQL
                 _whereSql.Append(" AND ");
-                if (whereSql.TrimStart().StartsWith("AND", StringComparison.OrdinalIgnoreCase))
-                {
-                    _whereSql.Append(whereSql.CutStart("AND"));
-                }
-                else
-                {
-                    _whereSql.Append(whereSql);
-                }
+            }
+
+            if (whereSql.TrimStart().StartsWith("AND", StringComparison.OrdinalIgnoreCase))
+            {
+                _whereSql.Append(whereSql.CutStart("AND"));
+            }
+            else
+            {
+                _whereSql.Append(whereSql);
             }
         }
         #endregion
@@ -514,9 +558,15 @@ namespace DotNet.Util
                 parameterName += index;
             }
 
-            if (_whereSql.Length == 0)
+            // 修复 B-5：原实现直接访问 _whereSql.Length（未调用 Begin* 时为 null → NullReferenceException），
+            // 且 Length==0 时重新 Get() 会把旧实例直接丢弃（泄漏）。
+            if (_whereSql == null)
             {
                 _whereSql = PoolUtil.StringBuilder.Get();
+                _whereSql.Append(" WHERE ");
+            }
+            else if (_whereSql.Length == 0)
+            {
                 _whereSql.Append(" WHERE ");
             }
             else
@@ -630,30 +680,50 @@ namespace DotNet.Util
         public DataTable EndSelect(int commandTimeout = 30)
         {
             var dt = new DataTable(_tableName);
+
+            // 修复 B-5：只取一次并置空字段，避免归还后字段仍指向池内实例。
+            var whereSql = TakeAndReturn(ref _whereSql);
+
             if (_topN != null)
             {
                 switch (_dbType)
                 {
                     case CurrentDbType.Oracle:
-                        CommandText = "SELECT * FROM (SELECT * FROM " + _tableName + _whereSql.Return() + _orderBy + ") WHERE ROWNUM <= " + _topN;
+                        CommandText = "SELECT * FROM (SELECT * FROM " + _tableName + whereSql + _orderBy + ") WHERE ROWNUM <= " + _topN;
                         break;
                     case CurrentDbType.SqlServer:
                     case CurrentDbType.Access:
-                        CommandText = "SELECT TOP " + _topN + " * FROM " + _tableName + _whereSql.Return() + _orderBy;
+                    // 修复 B-13：Sybase ASE 走 T-SQL 语法，与 SqlServer 一致
+                    case CurrentDbType.Ase:
+                        CommandText = "SELECT TOP " + _topN + " * FROM " + _tableName + whereSql + _orderBy;
                         break;
                     case CurrentDbType.MySql:
                     case CurrentDbType.SQLite:
-                        CommandText = "SELECT * FROM " + _tableName + _whereSql.Return() + _orderBy + " LIMIT 0 , " + _topN;
+                        CommandText = "SELECT * FROM " + _tableName + whereSql + _orderBy + " LIMIT 0 , " + _topN;
                         break;
                     case CurrentDbType.PostgreSql:
-                        CommandText = "SELECT * FROM " + _tableName + _whereSql.Return() + _orderBy + " LIMIT " + _topN;
+                        CommandText = "SELECT * FROM " + _tableName + whereSql + _orderBy + " LIMIT " + _topN;
+                        break;
+                    // 修复 B-13：DB2 用标准 FETCH FIRST，且必须放在 ORDER BY 之后
+                    case CurrentDbType.Db2:
+                        CommandText = "SELECT * FROM " + _tableName + whereSql + _orderBy + " FETCH FIRST " + _topN + " ROWS ONLY";
+                        break;
+                    // 修复 B-13：兜底分支。原实现缺 Db2/Ase 时 CommandText 保持 Prepare 留下的空串，
+                    // 会把空 SQL 丢给数据库执行；这里退化为「不加行数限制」，与 DbUtil.GetDataTable 的既有行为一致。
+                    default:
+                        CommandText = "SELECT * FROM " + _tableName + whereSql + _orderBy;
                         break;
                 }
             }
             else
             {
-                CommandText = "SELECT * FROM " + _tableName + _whereSql.Return() + _orderBy;
+                CommandText = "SELECT * FROM " + _tableName + whereSql + _orderBy;
             }
+
+            // 修复 B-5：本路径用不到的池化 StringBuilder 也要归还，否则每次查询泄漏 3 个。
+            ReturnUnused(ref _insertValue);
+            ReturnUnused(ref _insertField);
+            ReturnUnused(ref _updateSql);
 
             // 参数进行规范化
             var dbParameters = new List<IDbDataParameter>();
@@ -730,19 +800,20 @@ namespace DotNet.Util
             {
                 var sbField = PoolUtil.StringBuilder.Get();
                 //修复：未调用 SetValue 时避免 Substring(0, -2) 越界
-                if (_insertField.Length >= 2)
+                //字段可能已为 null（同一 builder 重复调用 End*），按空处理，保持原有宽容行为
+                if (_insertField != null && _insertField.Length >= 2)
                 {
                     sbField.Append(_insertField.ToString().Substring(0, _insertField.Length - 2));
                 }
-                //归还
-                _insertField.Return();
+                //归还（置空字段，避免归还后仍被引用）
+                ReturnUnused(ref _insertField);
                 var sbValue = PoolUtil.StringBuilder.Get();
-                if (_insertValue.Length >= 2)
+                if (_insertValue != null && _insertValue.Length >= 2)
                 {
                     sbValue.Append(_insertValue.ToString().Substring(0, _insertValue.Length - 2));
                 }
-                //归还
-                _insertValue.Return();
+                //归还（置空字段，避免归还后仍被引用）
+                ReturnUnused(ref _insertValue);
                 if (_sqlOperation == DbOperation.ReplaceInto)
                 {
                     CommandText = "REPLACE INTO " + _tableName + " (" + sbField.Return() + ") VALUES (" + sbValue.Return() + ") ";
@@ -820,21 +891,30 @@ namespace DotNet.Util
             {
                 var sbUpdate = PoolUtil.StringBuilder.Get();
                 //修复：未调用 SetValue 时避免 Substring(0, -2) 越界
-                if (_updateSql.Length >= 2)
+                //字段可能已为 null（同一 builder 重复调用 End*），按空处理，保持原有宽容行为
+                if (_updateSql != null && _updateSql.Length >= 2)
                 {
                     sbUpdate.Append(_updateSql.ToString().Substring(0, _updateSql.Length - 2));
                 }
-                _updateSql.Return();
-                CommandText = "UPDATE " + _tableName + " SET " + sbUpdate.Return() + _whereSql.Return();
+                ReturnUnused(ref _updateSql);
+                var updateSql = sbUpdate.Return();
+                CommandText = "UPDATE " + _tableName + " SET " + updateSql + TakeAndReturn(ref _whereSql);
             }
             else if (_sqlOperation == DbOperation.Delete)
             {
-                CommandText = "DELETE FROM " + _tableName + _whereSql.Return();
+                CommandText = "DELETE FROM " + _tableName + TakeAndReturn(ref _whereSql);
             }
             else if (_sqlOperation == DbOperation.Select)
             {
-                CommandText = "SELECT * FROM " + _tableName + _whereSql.Return();
+                CommandText = "SELECT * FROM " + _tableName + TakeAndReturn(ref _whereSql);
             }
+
+            // 修复 B-5：统一归还本条路径没有用到的池化 StringBuilder，避免每次构建 SQL 泄漏 2~3 个实例。
+            // 已经通过 TakeAndReturn / ReturnUnused 置空的字段这里是 no-op，不会重复归还。
+            ReturnUnused(ref _insertValue);
+            ReturnUnused(ref _insertField);
+            ReturnUnused(ref _updateSql);
+            ReturnUnused(ref _whereSql);
 
             return CommandText;
         }
