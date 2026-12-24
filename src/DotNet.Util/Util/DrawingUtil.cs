@@ -17,6 +17,7 @@ namespace DotNet.Util
         private static readonly Color[] _colors = new[] { Color.Black, Color.Red, Color.Blue, Color.Green, Color.Orange, Color.Brown, Color.Brown, Color.DarkBlue };
         // 仅用于验证码噪线/噪点坐标的普通随机数（验证码值本身由 RandomUtil 加密安全随机源生成）
         private static readonly Random _noiseRandom = new Random();
+        private static readonly object _noiseRandomLock = new object();
 
         /// <summary>
         /// 绘制验证码图片，返回图片的字节数组
@@ -32,18 +33,19 @@ namespace DotNet.Util
             //字体
             var font = new Font("Times New Roman", 16);
 
-            var r = _noiseRandom;
-
             var g = Graphics.FromImage(bmp);
             g.Clear(Color.White);
-            //画噪线 
-            for (var i = 0; i < 4; i++)
+            //画噪线。Random 非线程安全，坐标生成整段加锁。
+            lock (_noiseRandomLock)
             {
-                var x1 = r.Next(bmp.Width);
-                var y1 = r.Next(bmp.Height);
-                var x2 = r.Next(bmp.Width);
-                var y2 = r.Next(bmp.Height);
-                g.DrawLine(new Pen(_colors.RandomGet()), x1, y1, x2, y2);
+                for (var i = 0; i < 4; i++)
+                {
+                    var x1 = _noiseRandom.Next(bmp.Width);
+                    var y1 = _noiseRandom.Next(bmp.Height);
+                    var x2 = _noiseRandom.Next(bmp.Width);
+                    var y2 = _noiseRandom.Next(bmp.Height);
+                    g.DrawLine(new Pen(_colors.RandomGet()), x1, y1, x2, y2);
+                }
             }
 
             //画验证码字符串 
@@ -94,9 +96,10 @@ namespace DotNet.Util
             if (arr == null || !arr.Any())
                 return default(T);
 
-            var r = _noiseRandom;
-
-            return arr[r.Next(arr.Length)];
+            lock (_noiseRandomLock)
+            {
+                return arr[_noiseRandom.Next(arr.Length)];
+            }
         }
     }
 }

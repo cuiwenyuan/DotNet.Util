@@ -396,185 +396,185 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldUserFrom))
+            if (dr.TryGetString(FieldUserFrom, out var mappedFieldUserFrom))
             {
-                UserFrom = BaseUtil.ConvertToString(dr[FieldUserFrom]);
+                UserFrom = mappedFieldUserFrom;
             }
-            if (dr.ContainsColumn(FieldUserName))
+            if (dr.TryGetString(FieldUserName, out var mappedFieldUserName))
             {
-                UserName = BaseUtil.ConvertToString(dr[FieldUserName]);
+                UserName = mappedFieldUserName;
             }
-            if (dr.ContainsColumn(FieldRealName))
+            if (dr.TryGetString(FieldRealName, out var mappedFieldRealName))
             {
-                RealName = BaseUtil.ConvertToString(dr[FieldRealName]);
+                RealName = mappedFieldRealName;
             }
-            if (dr.ContainsColumn(FieldNickName))
+            if (dr.TryGetString(FieldNickName, out var mappedFieldNickName))
             {
-                NickName = BaseUtil.ConvertToString(dr[FieldNickName]);
+                NickName = mappedFieldNickName;
             }
-            if (dr.ContainsColumn(FieldAvatarUrl))
+            if (dr.TryGetString(FieldAvatarUrl, out var mappedFieldAvatarUrl))
             {
-                AvatarUrl = BaseUtil.ConvertToString(dr[FieldAvatarUrl]);
+                AvatarUrl = mappedFieldAvatarUrl;
             }
-            if (dr.ContainsColumn(FieldCode))
+            if (dr.TryGetString(FieldCode, out var mappedFieldCode))
             {
-                Code = BaseUtil.ConvertToString(dr[FieldCode]);
+                Code = mappedFieldCode;
             }
-            if (dr.ContainsColumn(FieldEmployeeNumber))
+            if (dr.TryGetString(FieldEmployeeNumber, out var mappedFieldEmployeeNumber))
             {
-                EmployeeNumber = BaseUtil.ConvertToString(dr[FieldEmployeeNumber]);
+                EmployeeNumber = mappedFieldEmployeeNumber;
             }
-            if (dr.ContainsColumn(FieldIdCard))
+            if (dr.TryGetString(FieldIdCard, out var mappedFieldIdCard))
             {
-                IdCard = BaseUtil.ConvertToString(dr[FieldIdCard]);
+                IdCard = mappedFieldIdCard;
             }
-            if (dr.ContainsColumn(FieldQuickQuery))
+            if (dr.TryGetString(FieldQuickQuery, out var mappedFieldQuickQuery))
             {
-                QuickQuery = BaseUtil.ConvertToString(dr[FieldQuickQuery]);
+                QuickQuery = mappedFieldQuickQuery;
             }
-            if (dr.ContainsColumn(FieldSimpleSpelling))
+            if (dr.TryGetString(FieldSimpleSpelling, out var mappedFieldSimpleSpelling))
             {
-                SimpleSpelling = BaseUtil.ConvertToString(dr[FieldSimpleSpelling]);
+                SimpleSpelling = mappedFieldSimpleSpelling;
             }
-            if (dr.ContainsColumn(FieldCompanyId))
+            if (dr.TryGetInt32(FieldCompanyId, out var mappedFieldCompanyId))
             {
-                CompanyId = BaseUtil.ConvertToInt(dr[FieldCompanyId]);
+                CompanyId = mappedFieldCompanyId;
             }
-            if (dr.ContainsColumn(FieldCompanyCode))
+            if (dr.TryGetString(FieldCompanyCode, out var mappedFieldCompanyCode))
             {
-                CompanyCode = BaseUtil.ConvertToString(dr[FieldCompanyCode]);
+                CompanyCode = mappedFieldCompanyCode;
             }
-            if (dr.ContainsColumn(FieldCompanyName))
+            if (dr.TryGetString(FieldCompanyName, out var mappedFieldCompanyName))
             {
-                CompanyName = BaseUtil.ConvertToString(dr[FieldCompanyName]);
+                CompanyName = mappedFieldCompanyName;
             }
-            if (dr.ContainsColumn(FieldSubCompanyId))
+            if (dr.TryGetInt32(FieldSubCompanyId, out var mappedFieldSubCompanyId))
             {
-                SubCompanyId = BaseUtil.ConvertToInt(dr[FieldSubCompanyId]);
+                SubCompanyId = mappedFieldSubCompanyId;
             }
-            if (dr.ContainsColumn(FieldSubCompanyName))
+            if (dr.TryGetString(FieldSubCompanyName, out var mappedFieldSubCompanyName))
             {
-                SubCompanyName = BaseUtil.ConvertToString(dr[FieldSubCompanyName]);
+                SubCompanyName = mappedFieldSubCompanyName;
             }
-            if (dr.ContainsColumn(FieldDepartmentId))
+            if (dr.TryGetInt32(FieldDepartmentId, out var mappedFieldDepartmentId))
             {
-                DepartmentId = BaseUtil.ConvertToInt(dr[FieldDepartmentId]);
+                DepartmentId = mappedFieldDepartmentId;
             }
-            if (dr.ContainsColumn(FieldDepartmentName))
+            if (dr.TryGetString(FieldDepartmentName, out var mappedFieldDepartmentName))
             {
-                DepartmentName = BaseUtil.ConvertToString(dr[FieldDepartmentName]);
+                DepartmentName = mappedFieldDepartmentName;
             }
-            if (dr.ContainsColumn(FieldSubDepartmentId))
+            if (dr.TryGetInt32(FieldSubDepartmentId, out var mappedFieldSubDepartmentId))
             {
-                SubDepartmentId = BaseUtil.ConvertToInt(dr[FieldSubDepartmentId]);
+                SubDepartmentId = mappedFieldSubDepartmentId;
             }
-            if (dr.ContainsColumn(FieldSubDepartmentName))
+            if (dr.TryGetString(FieldSubDepartmentName, out var mappedFieldSubDepartmentName))
             {
-                SubDepartmentName = BaseUtil.ConvertToString(dr[FieldSubDepartmentName]);
+                SubDepartmentName = mappedFieldSubDepartmentName;
             }
-            if (dr.ContainsColumn(FieldWorkgroupId))
+            if (dr.TryGetInt32(FieldWorkgroupId, out var mappedFieldWorkgroupId))
             {
-                WorkgroupId = BaseUtil.ConvertToInt(dr[FieldWorkgroupId]);
+                WorkgroupId = mappedFieldWorkgroupId;
             }
-            if (dr.ContainsColumn(FieldWorkgroupName))
+            if (dr.TryGetString(FieldWorkgroupName, out var mappedFieldWorkgroupName))
             {
-                WorkgroupName = BaseUtil.ConvertToString(dr[FieldWorkgroupName]);
+                WorkgroupName = mappedFieldWorkgroupName;
             }
-            if (dr.ContainsColumn(FieldWorkCategory))
+            if (dr.TryGetString(FieldWorkCategory, out var mappedFieldWorkCategory))
             {
-                WorkCategory = BaseUtil.ConvertToString(dr[FieldWorkCategory]);
+                WorkCategory = mappedFieldWorkCategory;
             }
-            if (dr.ContainsColumn(FieldSecurityLevel))
+            if (dr.TryGetInt32(FieldSecurityLevel, out var mappedFieldSecurityLevel))
             {
-                SecurityLevel = BaseUtil.ConvertToInt(dr[FieldSecurityLevel]);
+                SecurityLevel = mappedFieldSecurityLevel;
             }
-            if (dr.ContainsColumn(FieldTitle))
+            if (dr.TryGetString(FieldTitle, out var mappedFieldTitle))
             {
-                Title = BaseUtil.ConvertToString(dr[FieldTitle]);
+                Title = mappedFieldTitle;
             }
-            if (dr.ContainsColumn(FieldDuty))
+            if (dr.TryGetString(FieldDuty, out var mappedFieldDuty))
             {
-                Duty = BaseUtil.ConvertToString(dr[FieldDuty]);
+                Duty = mappedFieldDuty;
             }
-            if (dr.ContainsColumn(FieldLang))
+            if (dr.TryGetString(FieldLang, out var mappedFieldLang))
             {
-                Lang = BaseUtil.ConvertToString(dr[FieldLang]);
+                Lang = mappedFieldLang;
             }
-            if (dr.ContainsColumn(FieldGender))
+            if (dr.TryGetString(FieldGender, out var mappedFieldGender))
             {
-                Gender = BaseUtil.ConvertToString(dr[FieldGender]);
+                Gender = mappedFieldGender;
             }
-            if (dr.ContainsColumn(FieldBirthday))
+            if (dr.TryGetNullableDateTime(FieldBirthday, out var mappedFieldBirthday))
             {
-                Birthday = BaseUtil.ConvertToNullableDateTime(dr[FieldBirthday]);
+                Birthday = mappedFieldBirthday;
             }
-            if (dr.ContainsColumn(FieldScore))
+            if (dr.TryGetNullableInt32(FieldScore, out var mappedFieldScore))
             {
-                Score = BaseUtil.ConvertToNullableInt(dr[FieldScore]);
+                Score = mappedFieldScore;
             }
-            if (dr.ContainsColumn(FieldFans))
+            if (dr.TryGetNullableInt32(FieldFans, out var mappedFieldFans))
             {
-                Fans = BaseUtil.ConvertToNullableInt(dr[FieldFans]);
+                Fans = mappedFieldFans;
             }
-            if (dr.ContainsColumn(FieldHomeAddress))
+            if (dr.TryGetString(FieldHomeAddress, out var mappedFieldHomeAddress))
             {
-                HomeAddress = BaseUtil.ConvertToString(dr[FieldHomeAddress]);
+                HomeAddress = mappedFieldHomeAddress;
             }
-            if (dr.ContainsColumn(FieldSignature))
+            if (dr.TryGetString(FieldSignature, out var mappedFieldSignature))
             {
-                Signature = BaseUtil.ConvertToString(dr[FieldSignature]);
+                Signature = mappedFieldSignature;
             }
-            if (dr.ContainsColumn(FieldTheme))
+            if (dr.TryGetString(FieldTheme, out var mappedFieldTheme))
             {
-                Theme = BaseUtil.ConvertToString(dr[FieldTheme]);
+                Theme = mappedFieldTheme;
             }
-            if (dr.ContainsColumn(FieldIsStaff))
+            if (dr.TryGetInt32(FieldIsStaff, out var mappedFieldIsStaff))
             {
-                IsStaff = BaseUtil.ConvertToInt(dr[FieldIsStaff]);
+                IsStaff = mappedFieldIsStaff;
             }
-            if (dr.ContainsColumn(FieldIsVisible))
+            if (dr.TryGetInt32(FieldIsVisible, out var mappedFieldIsVisible))
             {
-                IsVisible = BaseUtil.ConvertToInt(dr[FieldIsVisible]);
+                IsVisible = mappedFieldIsVisible;
             }
-            if (dr.ContainsColumn(FieldCountry))
+            if (dr.TryGetString(FieldCountry, out var mappedFieldCountry))
             {
-                Country = BaseUtil.ConvertToString(dr[FieldCountry]);
+                Country = mappedFieldCountry;
             }
-            if (dr.ContainsColumn(FieldState))
+            if (dr.TryGetString(FieldState, out var mappedFieldState))
             {
-                State = BaseUtil.ConvertToString(dr[FieldState]);
+                State = mappedFieldState;
             }
-            if (dr.ContainsColumn(FieldProvince))
+            if (dr.TryGetString(FieldProvince, out var mappedFieldProvince))
             {
-                Province = BaseUtil.ConvertToString(dr[FieldProvince]);
+                Province = mappedFieldProvince;
             }
-            if (dr.ContainsColumn(FieldCity))
+            if (dr.TryGetString(FieldCity, out var mappedFieldCity))
             {
-                City = BaseUtil.ConvertToString(dr[FieldCity]);
+                City = mappedFieldCity;
             }
-            if (dr.ContainsColumn(FieldDistrict))
+            if (dr.TryGetString(FieldDistrict, out var mappedFieldDistrict))
             {
-                District = BaseUtil.ConvertToString(dr[FieldDistrict]);
+                District = mappedFieldDistrict;
             }
-            if (dr.ContainsColumn(FieldAuditStatus))
+            if (dr.TryGetString(FieldAuditStatus, out var mappedFieldAuditStatus))
             {
-                AuditStatus = BaseUtil.ConvertToString(dr[FieldAuditStatus]);
+                AuditStatus = mappedFieldAuditStatus;
             }
-            if (dr.ContainsColumn(FieldManagerUserId))
+            if (dr.TryGetInt32(FieldManagerUserId, out var mappedFieldManagerUserId))
             {
-                ManagerUserId = BaseUtil.ConvertToInt(dr[FieldManagerUserId]);
+                ManagerUserId = mappedFieldManagerUserId;
             }
-            if (dr.ContainsColumn(FieldIsAdministrator))
+            if (dr.TryGetInt32(FieldIsAdministrator, out var mappedFieldIsAdministrator))
             {
-                IsAdministrator = BaseUtil.ConvertToInt(dr[FieldIsAdministrator]);
+                IsAdministrator = mappedFieldIsAdministrator;
             }
-            if (dr.ContainsColumn(FieldIsCheckBalance))
+            if (dr.TryGetInt32(FieldIsCheckBalance, out var mappedFieldIsCheckBalance))
             {
-                IsCheckBalance = BaseUtil.ConvertToInt(dr[FieldIsCheckBalance]);
+                IsCheckBalance = mappedFieldIsCheckBalance;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

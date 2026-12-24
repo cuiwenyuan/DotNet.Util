@@ -4,8 +4,11 @@
 
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Data;
+using System.Data.Common;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace DotNet.Util
@@ -153,6 +156,226 @@ namespace DotNet.Util
             return value;
         }
         #endregion
+
+        /// <summary>
+        /// 用 long 计算分页偏移，拒绝 int 乘法溢出后变成负数。
+        /// </summary>
+        public static long GetPageOffset(int pageNo, int pageSize)
+        {
+            if (pageSize < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageSize));
+            }
+
+            long offset;
+            try
+            {
+                offset = checked(((long)pageNo - 1L) * pageSize);
+            }
+            catch (OverflowException ex)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageNo), ex.Message);
+            }
+
+            if (offset < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageNo), "分页偏移不能为负数。");
+            }
+
+            return offset;
+        }
+
+        /// <summary>
+        /// 分页起止。sqlStart 是偏移，sqlEnd 是偏移加页大小。
+        /// </summary>
+        public static void GetPageRange(int pageNo, int pageSize, out string sqlStart, out string sqlEnd)
+        {
+            var offset = GetPageOffset(pageNo, pageSize);
+            long end;
+            try
+            {
+                end = checked(offset + pageSize);
+            }
+            catch (OverflowException ex)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageSize), ex.Message);
+            }
+
+            sqlStart = offset.ToString(CultureInfo.InvariantCulture);
+            sqlEnd = end.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// 当前页实际要取的行数，供不支持 OFFSET 的 TOP 回退使用。
+        /// </summary>
+        public static string GetPageRowCount(int recordCount, int pageNo, int pageSize)
+        {
+            var offset = GetPageOffset(pageNo, pageSize);
+            var remaining = (long)recordCount - offset;
+            var count = remaining > pageSize ? pageSize : remaining;
+            if (count < 0)
+            {
+                count = 0;
+            }
+
+            return count.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// 同一连接串只探测一次主版本，避免每次分页都再开一条连接。
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, int> SqlServerMajorByConnectionString = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// SQL Server 2012（主版本 11）起才有 OFFSET/FETCH。
+        /// 版本未知、2008/2008 R2，或非 SQL Server 时返回 false，分页继续用 ROW_NUMBER。
+        /// 不调用 Open(string)，避免事务中或已有连接被拆掉。
+        /// </summary>
+        public static bool SupportsSqlServerOffsetFetch(IDbHelper dbHelper)
+        {
+            if (dbHelper == null || dbHelper.CurrentDbType != CurrentDbType.SqlServer)
+            {
+                return false;
+            }
+
+            return ResolveSqlServerMajorVersion(dbHelper) >= 11;
+        }
+
+        /// <summary>
+        /// 从 "10.50.1600.1"、"11.0.2100.60" 这类 ServerVersion 取出主版本。无法解析时返回 0。
+        /// </summary>
+        public static int GetSqlServerMajorVersion(string serverVersion)
+        {
+            if (string.IsNullOrWhiteSpace(serverVersion))
+            {
+                return 0;
+            }
+
+            var text = serverVersion.Trim();
+            var dot = text.IndexOf('.');
+            if (dot >= 0)
+            {
+                text = text.Substring(0, dot);
+            }
+
+            return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var major) ? major : 0;
+        }
+
+        internal static void RememberSqlServerVersion(string connectionString, string serverVersion)
+        {
+            var major = GetSqlServerMajorVersion(serverVersion);
+            if (major > 0 && !string.IsNullOrEmpty(connectionString))
+            {
+                SqlServerMajorByConnectionString[connectionString] = major;
+            }
+        }
+
+        private static int ResolveSqlServerMajorVersion(IDbHelper dbHelper)
+        {
+            var major = GetSqlServerMajorVersion(dbHelper.ServerVersion);
+            if (major > 0)
+            {
+                RememberSqlServerVersion(dbHelper.ConnectionString, dbHelper.ServerVersion);
+                return major;
+            }
+
+            IDbConnection connection = null;
+            try
+            {
+                connection = dbHelper.GetDbConnection();
+            }
+            catch (Exception)
+            {
+                connection = null;
+            }
+
+            if (connection is DbConnection openConnection && openConnection.State == ConnectionState.Open)
+            {
+                try
+                {
+                    var version = openConnection.ServerVersion;
+                    major = GetSqlServerMajorVersion(version);
+                    if (major > 0)
+                    {
+                        dbHelper.ServerVersion = version;
+                        RememberSqlServerVersion(dbHelper.ConnectionString, version);
+                        return major;
+                    }
+                }
+                catch (Exception)
+                {
+                    // 已打开的连接读不到版本时，不再另开连接，避免和当前事务抢资源。
+                }
+
+                return 0;
+            }
+
+            var connectionString = dbHelper.ConnectionString;
+            if (!string.IsNullOrEmpty(connectionString)
+                && SqlServerMajorByConnectionString.TryGetValue(connectionString, out major)
+                && major > 0)
+            {
+                return major;
+            }
+
+            if (string.IsNullOrEmpty(connectionString))
+            {
+                return 0;
+            }
+
+            return ProbeSqlServerMajorVersion(dbHelper, connectionString);
+        }
+
+        private static int ProbeSqlServerMajorVersion(IDbHelper dbHelper, string connectionString)
+        {
+            DbProviderFactory factory;
+            try
+            {
+                factory = dbHelper.GetInstance();
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+
+            if (factory == null)
+            {
+                return 0;
+            }
+
+            DbConnection probe = null;
+            try
+            {
+                probe = factory.CreateConnection();
+                if (probe == null)
+                {
+                    return 0;
+                }
+
+                probe.ConnectionString = connectionString;
+                probe.Open();
+                var version = probe.ServerVersion;
+                var major = GetSqlServerMajorVersion(version);
+                if (major > 0)
+                {
+                    RememberSqlServerVersion(connectionString, version);
+                    if (string.IsNullOrWhiteSpace(dbHelper.ServerVersion))
+                    {
+                        dbHelper.ServerVersion = version;
+                    }
+                }
+
+                return major;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+            finally
+            {
+                probe?.Dispose();
+            }
+        }
 
         #region public static string GetWhereString(this IDbHelper dbHelper, List<KeyValuePair<string, object>> parameters, string relation) 获得条件语句
         /// <summary>

@@ -50,8 +50,11 @@ namespace DotNet.Util
         {
             // 快路径（P-2）：已经是字符串时直接返回，避免 IConvertible 接口派发
             if (targetValue is string s) return s;
+            // DBNull 保持返回 null；null 保持 Convert.ToString(object) 的空串，不走带格式提供程序的重载（那个对 null 返回 null）。
+            if (targetValue == null) return string.Empty;
+            if (targetValue == DBNull.Value) return null;
 
-            return targetValue != DBNull.Value ? Convert.ToString(targetValue) : null;
+            return Convert.ToString(targetValue, CultureInfo.InvariantCulture);
         }
         /// <summary>
         /// 转为整型

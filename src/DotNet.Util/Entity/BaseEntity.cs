@@ -317,61 +317,61 @@ namespace DotNet.Model
         /// <param name="dr">数据流</param>
         public virtual void GetBase(IDataRow dr)
         {
-            if (dr.ContainsColumn(FieldId))
+            if (dr.TryGetInt32(FieldId, out var mappedFieldId))
             {
-                Id = BaseUtil.ConvertToInt(dr[FieldId]);
+                Id = mappedFieldId;
             }
-            if (dr.ContainsColumn(FieldSortCode))
+            if (dr.TryGetInt32(FieldSortCode, out var mappedFieldSortCode))
             {
-                SortCode = BaseUtil.ConvertToInt(dr[FieldSortCode]);
+                SortCode = mappedFieldSortCode;
             }
-            if (dr.ContainsColumn(FieldDeleted))
+            if (dr.TryGetInt32(FieldDeleted, out var mappedFieldDeleted))
             {
-                Deleted = BaseUtil.ConvertToInt(dr[FieldDeleted]);
+                Deleted = mappedFieldDeleted;
             }
-            if (dr.ContainsColumn(FieldEnabled))
+            if (dr.TryGetInt32(FieldEnabled, out var mappedFieldEnabled))
             {
-                Enabled = BaseUtil.ConvertToInt(dr[FieldEnabled]);
+                Enabled = mappedFieldEnabled;
             }
-            if (dr.ContainsColumn(FieldCreateTime))
+            if (dr.TryGetDateTime(FieldCreateTime, out var mappedFieldCreateTime))
             {
-                CreateTime = BaseUtil.ConvertToDateTime(dr[FieldCreateTime]);
+                CreateTime = mappedFieldCreateTime;
             }
-            if (dr.ContainsColumn(FieldCreateUserId))
+            if (dr.TryGetInt32(FieldCreateUserId, out var mappedFieldCreateUserId))
             {
-                CreateUserId = BaseUtil.ConvertToInt(dr[FieldCreateUserId]);
+                CreateUserId = mappedFieldCreateUserId;
             }
-            if (dr.ContainsColumn(FieldCreateUserName))
+            if (dr.TryGetString(FieldCreateUserName, out var mappedFieldCreateUserName))
             {
-                CreateUserName = BaseUtil.ConvertToString(dr[FieldCreateUserName]);
+                CreateUserName = mappedFieldCreateUserName;
             }
-            if (dr.ContainsColumn(FieldCreateBy))
+            if (dr.TryGetString(FieldCreateBy, out var mappedFieldCreateBy))
             {
-                CreateBy = BaseUtil.ConvertToString(dr[FieldCreateBy]);
+                CreateBy = mappedFieldCreateBy;
             }
-            if (dr.ContainsColumn(FieldCreateIp))
+            if (dr.TryGetString(FieldCreateIp, out var mappedFieldCreateIp))
             {
-                CreateIp = BaseUtil.ConvertToString(dr[FieldCreateIp]);
+                CreateIp = mappedFieldCreateIp;
             }
-            if (dr.ContainsColumn(FieldUpdateTime))
+            if (dr.TryGetDateTime(FieldUpdateTime, out var mappedFieldUpdateTime))
             {
-                UpdateTime = BaseUtil.ConvertToDateTime(dr[FieldUpdateTime]);
+                UpdateTime = mappedFieldUpdateTime;
             }
-            if (dr.ContainsColumn(FieldUpdateUserId))
+            if (dr.TryGetInt32(FieldUpdateUserId, out var mappedFieldUpdateUserId))
             {
-                UpdateUserId = BaseUtil.ConvertToInt(dr[FieldUpdateUserId]);
+                UpdateUserId = mappedFieldUpdateUserId;
             }
-            if (dr.ContainsColumn(FieldUpdateBy))
+            if (dr.TryGetString(FieldUpdateBy, out var mappedFieldUpdateBy))
             {
-                UpdateBy = BaseUtil.ConvertToString(dr[FieldUpdateBy]);
+                UpdateBy = mappedFieldUpdateBy;
             }
-            if (dr.ContainsColumn(FieldUpdateUserName))
+            if (dr.TryGetString(FieldUpdateUserName, out var mappedFieldUpdateUserName))
             {
-                UpdateUserName = BaseUtil.ConvertToString(dr[FieldUpdateUserName]);
+                UpdateUserName = mappedFieldUpdateUserName;
             }
-            if (dr.ContainsColumn(FieldUpdateIp))
+            if (dr.TryGetString(FieldUpdateIp, out var mappedFieldUpdateIp))
             {
-                UpdateIp = BaseUtil.ConvertToString(dr[FieldUpdateIp]);
+                UpdateIp = mappedFieldUpdateIp;
             }
         }
 

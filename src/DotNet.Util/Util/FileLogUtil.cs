@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,6 +17,8 @@ namespace DotNet.Util
     public static class FileLogUtil
     {
         static readonly ConcurrentQueue<Tuple<string, string>> LogQueue = new ConcurrentQueue<Tuple<string, string>>();
+        static readonly object LogPathLock = new object();
+        static readonly Dictionary<string, string> LogPathCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         static Task WriteTask = default(Task);
         static readonly ManualResetEvent Pause = new ManualResetEvent(false);
 
@@ -92,39 +94,63 @@ namespace DotNet.Util
         /// <returns></returns>
         private static string GetLogPath(string customDirectory, string fileName, string extension)
         {
-            string newFilePath;
             var logDir = customDirectory.IsNullOrEmpty() ? Path.Combine(Environment.CurrentDirectory, "Log") : customDirectory;
             if (!Directory.Exists(logDir))
             {
                 Directory.CreateDirectory(logDir);
             }
-            var fileNameKey = fileName.Substring(0, fileName.LastIndexOf("_") + 1);
-            var fileNamePattern = "*." + extension;
-            //var filePaths = Directory.GetFiles(logDir, fileNamePattern, SearchOption.TopDirectoryOnly).Where(s => s.Contains(fileNameKey)).ToList();
-            var filePaths = Directory.GetFiles(logDir, fileNameKey + fileNamePattern, SearchOption.TopDirectoryOnly).ToList();
-            if (filePaths.Count > 0)
-            {
-                var fileMaxLen = filePaths.Max(d => d.Length);
-                var lastFilePath = filePaths.Where(d => d.Length == fileMaxLen).OrderByDescending(d => d).FirstOrDefault();
 
-                if (lastFilePath != null && new FileInfo(lastFilePath).Length > BaseSystemInfo.LogFileMaxSize)
-                {
-                    var lastFileName = Path.GetFileName(lastFilePath);
-                    var no = lastFileName.Substring(lastFileName.LastIndexOf("_") + 1, lastFileName.Length - lastFileName.LastIndexOf("_") - 1 - extension.Length - 1);
-                    var tempNo = no.ToInt();
-                    var newFileName = lastFileName.Substring(0, lastFileName.LastIndexOf("_") + 1) + (tempNo + 1) + "." + extension;
-                    newFilePath = Path.Combine(logDir, newFileName);
-                }
-                else
-                {
-                    newFilePath = lastFilePath;
-                }
-            }
-            else
+            var underscore = fileName.LastIndexOf('_');
+            // 文件名没有下划线时，不能退化为 *.ext，否则会写进同目录其他日志。
+            var fileNamePattern = underscore < 0
+                ? fileName
+                : fileName.Substring(0, underscore + 1) + "*." + extension;
+            var cacheKey = logDir + "|" + fileNamePattern;
+
+            lock (LogPathLock)
             {
-                newFilePath = Path.Combine(logDir, fileName);
+                if (LogPathCache.TryGetValue(cacheKey, out var cachedPath) && File.Exists(cachedPath))
+                {
+                    if (new FileInfo(cachedPath).Length <= BaseSystemInfo.LogFileMaxSize)
+                    {
+                        return cachedPath;
+                    }
+
+                    LogPathCache.Remove(cacheKey);
+                }
+
+                var newFilePath = ResolveLogPath(logDir, fileName, extension, fileNamePattern, underscore >= 0);
+                LogPathCache[cacheKey] = newFilePath;
+                return newFilePath;
             }
-            return newFilePath;
+        }
+
+        private static string ResolveLogPath(string logDir, string fileName, string extension, string fileNamePattern, bool hasSequence)
+        {
+            var filePaths = Directory.GetFiles(logDir, fileNamePattern, SearchOption.TopDirectoryOnly);
+            if (filePaths.Length == 0 || !hasSequence)
+            {
+                return Path.Combine(logDir, fileName);
+            }
+
+            var fileMaxLen = filePaths.Max(d => d.Length);
+            var lastFilePath = filePaths.Where(d => d.Length == fileMaxLen).OrderByDescending(d => d).FirstOrDefault();
+            if (lastFilePath == null || new FileInfo(lastFilePath).Length <= BaseSystemInfo.LogFileMaxSize)
+            {
+                return lastFilePath ?? Path.Combine(logDir, fileName);
+            }
+
+            var lastFileName = Path.GetFileName(lastFilePath);
+            var marker = lastFileName.LastIndexOf('_');
+            if (marker < 0)
+            {
+                return lastFilePath;
+            }
+
+            var no = lastFileName.Substring(marker + 1, lastFileName.Length - marker - 1 - extension.Length - 1);
+            var tempNo = no.ToInt();
+            var newFileName = lastFileName.Substring(0, marker + 1) + (tempNo + 1) + "." + extension;
+            return Path.Combine(logDir, newFileName);
         }
         /// <summary>
         /// WriteText

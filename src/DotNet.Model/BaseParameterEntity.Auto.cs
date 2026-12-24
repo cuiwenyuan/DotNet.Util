@@ -84,29 +84,29 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldCategoryCode))
+            if (dr.TryGetString(FieldCategoryCode, out var mappedFieldCategoryCode))
             {
-                CategoryCode = BaseUtil.ConvertToString(dr[FieldCategoryCode]);
+                CategoryCode = mappedFieldCategoryCode;
             }
-            if (dr.ContainsColumn(FieldParameterId))
+            if (dr.TryGetString(FieldParameterId, out var mappedFieldParameterId))
             {
-                ParameterId = BaseUtil.ConvertToString(dr[FieldParameterId]);
+                ParameterId = mappedFieldParameterId;
             }
-            if (dr.ContainsColumn(FieldParameterCode))
+            if (dr.TryGetString(FieldParameterCode, out var mappedFieldParameterCode))
             {
-                ParameterCode = BaseUtil.ConvertToString(dr[FieldParameterCode]);
+                ParameterCode = mappedFieldParameterCode;
             }
-            if (dr.ContainsColumn(FieldParameterContent))
+            if (dr.TryGetString(FieldParameterContent, out var mappedFieldParameterContent))
             {
-                ParameterContent = BaseUtil.ConvertToString(dr[FieldParameterContent]);
+                ParameterContent = mappedFieldParameterContent;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

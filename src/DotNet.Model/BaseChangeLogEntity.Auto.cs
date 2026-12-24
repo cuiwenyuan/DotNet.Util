@@ -116,45 +116,45 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldTableName))
+            if (dr.TryGetString(FieldTableName, out var mappedFieldTableName))
             {
-                TableName = BaseUtil.ConvertToString(dr[FieldTableName]);
+                TableName = mappedFieldTableName;
             }
-            if (dr.ContainsColumn(FieldTableDescription))
+            if (dr.TryGetString(FieldTableDescription, out var mappedFieldTableDescription))
             {
-                TableDescription = BaseUtil.ConvertToString(dr[FieldTableDescription]);
+                TableDescription = mappedFieldTableDescription;
             }
-            if (dr.ContainsColumn(FieldColumnName))
+            if (dr.TryGetString(FieldColumnName, out var mappedFieldColumnName))
             {
-                ColumnName = BaseUtil.ConvertToString(dr[FieldColumnName]);
+                ColumnName = mappedFieldColumnName;
             }
-            if (dr.ContainsColumn(FieldColumnDescription))
+            if (dr.TryGetString(FieldColumnDescription, out var mappedFieldColumnDescription))
             {
-                ColumnDescription = BaseUtil.ConvertToString(dr[FieldColumnDescription]);
+                ColumnDescription = mappedFieldColumnDescription;
             }
-            if (dr.ContainsColumn(FieldRecordKey))
+            if (dr.TryGetString(FieldRecordKey, out var mappedFieldRecordKey))
             {
-                RecordKey = BaseUtil.ConvertToString(dr[FieldRecordKey]);
+                RecordKey = mappedFieldRecordKey;
             }
-            if (dr.ContainsColumn(FieldOldKey))
+            if (dr.TryGetString(FieldOldKey, out var mappedFieldOldKey))
             {
-                OldKey = BaseUtil.ConvertToString(dr[FieldOldKey]);
+                OldKey = mappedFieldOldKey;
             }
-            if (dr.ContainsColumn(FieldOldValue))
+            if (dr.TryGetString(FieldOldValue, out var mappedFieldOldValue))
             {
-                OldValue = BaseUtil.ConvertToString(dr[FieldOldValue]);
+                OldValue = mappedFieldOldValue;
             }
-            if (dr.ContainsColumn(FieldNewKey))
+            if (dr.TryGetString(FieldNewKey, out var mappedFieldNewKey))
             {
-                NewKey = BaseUtil.ConvertToString(dr[FieldNewKey]);
+                NewKey = mappedFieldNewKey;
             }
-            if (dr.ContainsColumn(FieldNewValue))
+            if (dr.TryGetString(FieldNewValue, out var mappedFieldNewValue))
             {
-                NewValue = BaseUtil.ConvertToString(dr[FieldNewValue]);
+                NewValue = mappedFieldNewValue;
             }
             return this;
         }

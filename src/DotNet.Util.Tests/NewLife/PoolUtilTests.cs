@@ -36,7 +36,8 @@ namespace DotNet.Util.Tests.NewLife
         [Fact]
         public void MemoryStream_Return_WithResult_ReturnsBuffer()
         {
-            using var ms = new MemoryStream();
+            // Return 把所有权交给静态池，调用方不能再 Dispose，否则后续 Get 会拿到已关闭的流。
+            var ms = new MemoryStream();
             ms.Write(new byte[] { 1, 2, 3 }, 0, 3);
             var buf = ms.Return(true);
             Assert.NotNull(buf);
@@ -46,7 +47,7 @@ namespace DotNet.Util.Tests.NewLife
         [Fact]
         public void MemoryStream_Return_WithoutResult_ReturnsNull()
         {
-            using var ms = new MemoryStream();
+            var ms = new MemoryStream();
             var buf = ms.Return(false);
             Assert.Null(buf);
         }

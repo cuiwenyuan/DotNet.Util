@@ -255,17 +255,10 @@ namespace DotNet.Util
             var result = false;
             if (expression != null)
             {
-                var numericValue = expression.ToString();
-                //if (numericValue.Length > 0 && numericValue.Length <= 11 && Regex.IsMatch(numericValue, @"^[-]?[0-9]*[.]?[0-9]*$"))
-                //{
-                //    if ((numericValue.Length < 10) || (numericValue.Length == 10 && numericValue[0] == '1') || (numericValue.Length == 11 && numericValue[0] == '-' && numericValue[1] == '1'))
-                //    {
-                //        return true;
-                //    }
-                //}
-                //Troy.Cui 2018.07.26使用新的判断
+                // 装箱数值的 ToString() 随当前区域变化（de-DE 下 1234.56 → "1234,56"），
+                // 再按 Invariant 解析会误判。这里统一用 InvariantCulture 取字符串。
                 double value;
-                result = double.TryParse(Convert.ToString(expression), System.Globalization.NumberStyles.Any, System.Globalization.NumberFormatInfo.InvariantInfo, out value);
+                result = double.TryParse(Convert.ToString(expression, CultureInfo.InvariantCulture), NumberStyles.Any, NumberFormatInfo.InvariantInfo, out value);
             }
             return result;
         }
@@ -294,7 +287,7 @@ namespace DotNet.Util
             var result = false;
             if (expression != null)
             {
-                result = Regex.IsMatch(expression.ToString(), @"^[0-9]+(\.[0-9]+)?$", RegexOptions.None, TimeSpan.FromSeconds(1));
+                result = Regex.IsMatch(Convert.ToString(expression, CultureInfo.InvariantCulture) ?? string.Empty, @"^[0-9]+(\.[0-9]+)?$", RegexOptions.None, TimeSpan.FromSeconds(1));
             }
             return result;
         }

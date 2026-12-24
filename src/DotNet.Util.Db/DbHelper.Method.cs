@@ -79,7 +79,6 @@ namespace DotNet.Util
                 Open();
             }
 
-            DbDataReader dbDataReader = null;
             if (DbConnection.State == ConnectionState.Closed)
             {
                 DbConnection.Open();
@@ -89,80 +88,71 @@ namespace DotNet.Util
                 DbConnection.Close();
                 DbConnection.Open();
             }
-            using (DbCommand = DbConnection.CreateCommand())
+            DbCommand command = null;
+            IDataReader reader = null;
+            try
             {
-                try
-                {
+                command = DbConnection.CreateCommand();
+                DbCommand = command;
 #if DEBUG
-                    Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + " :DbConnection Start: " + DbConnection.Database + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
+                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + " :DbConnection Start: " + DbConnection.Database + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
 #endif
-                    DbCommand.Connection = DbConnection;
-                    //DbCommand.CommandTimeout = DbConnection.ConnectionTimeout;
-                    DbCommand.CommandTimeout = commandTimeout;
-                    DbCommand.CommandText = commandText;
-                    if (CurrentDbType == CurrentDbType.Oracle)
-                    {
-                        // 针对Oracle，全局替换换行符，避免报错或不执行
-                        // 仅当前系统的换行符
-                        DbCommand.CommandText = commandText.Replace(Environment.NewLine, " ");
-                        // 各种平台的换行符
-                        //_dbCommand.CommandText = commandText.Replace("r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
-                    }
+                command.Connection = DbConnection;
+                command.CommandTimeout = commandTimeout;
+                command.CommandText = commandText;
+                if (CurrentDbType == CurrentDbType.Oracle)
+                {
+                    // 针对Oracle，全局替换换行符，避免报错或不执行
+                    command.CommandText = commandText.Replace(Environment.NewLine, " ");
+                }
 
-                    DbCommand.CommandType = commandType;
-                    if (_dbTransaction != null)
-                    {
-                        DbCommand.Transaction = _dbTransaction;
-                        MustCloseConnection = false;
-                    }
+                command.CommandType = commandType;
+                if (_dbTransaction != null)
+                {
+                    command.Transaction = _dbTransaction;
+                    MustCloseConnection = false;
+                }
 
-                    if (dbParameters != null)
+                if (dbParameters != null)
+                {
+                    command.Parameters.Clear();
+                    foreach (var t in dbParameters)
                     {
-                        DbCommand.Parameters.Clear();
-                        foreach (var t in dbParameters)
+                        if (t != null)
                         {
-                            if (t != null)
-                            {
-                                DbCommand.Parameters.Add(((ICloneable)t).Clone());
-                            }
+                            command.Parameters.Add(((ICloneable)t).Clone());
                         }
                     }
+                }
 
-                    // 写入日志
-                    //SqlUtil.WriteLog(commandText, commandType.ToString(), dbParameters);
-                    WriteSqlLog(commandText, commandType.ToString(), dbParameters);
-                    if (DbConnection.State != ConnectionState.Open)
-                    {
-                        DbConnection.Open();
-                    }
-                    dbDataReader = DbCommand.ExecuteReader(CommandBehavior.CloseConnection);
-                }
-                catch (Exception e)
+                WriteSqlLog(commandText, commandType.ToString(), dbParameters);
+                if (DbConnection.State != ConnectionState.Open)
                 {
-                    LogUtil.WriteException(e, GetSql(commandText, commandType.ToString(), dbParameters));
-                    throw;
+                    DbConnection.Open();
                 }
-                finally
-                {
-                    //因为使用了CommandBehavior.CloseConnection，不需要关闭连接
-                    //一定不要自动关闭连接，但需要在dataReader.Read()之后手动执行dataReader.Close()
-                    //if (MustCloseConnection)
-                    //{
-                    //    Close();
-                    //}
-                    DbCommand?.Parameters.Clear();
-                }
+
+                // 命令要活到读取器关闭。这里不能 Clear 参数，也不能用 using 提前释放。
+                reader = command.ExecuteReader(CommandBehavior.CloseConnection);
                 stopwatch.Stop();
                 var statisticsText = $"{stopwatch.Elapsed.TotalMilliseconds}ms";
-                //SqlUtil.WriteLog(commandText, commandType.ToString(), dbParameters, statisticsText);
                 WriteSqlLog(commandText, commandType.ToString(), dbParameters, statisticsText);
                 if (stopwatch.Elapsed.TotalMilliseconds >= BaseSystemInfo.SlowQueryMilliseconds)
                 {
                     WriteSqlLog(commandText, commandType.ToString(), dbParameters, statisticsText, "Slow.DbHelper.ExecuteReader");
                 }
-            }
 
-            return dbDataReader;
+                var owned = new OwnedDataReader(reader, command);
+                reader = null;
+                command = null;
+                return owned;
+            }
+            catch (Exception e)
+            {
+                reader?.Dispose();
+                command?.Dispose();
+                LogUtil.WriteException(e, GetSql(commandText, commandType.ToString(), dbParameters));
+                throw;
+            }
         }
         #endregion
 
@@ -665,7 +655,10 @@ namespace DotNet.Util
                             DbConnection.Open();
                         }
 
-                        dbDataAdapter.Fill(dt);
+                        // 先填临时表。失败时调用方传入的表保持原样，成功后再导入。
+                        var staging = CreateFillStaging(dt);
+                        dbDataAdapter.Fill(staging);
+                        ImportFilledRows(dt, staging);
                         SetBackParamValue(dbParameters);
                         dbDataAdapter.SelectCommand?.Parameters?.Clear();
                     }
@@ -816,7 +809,14 @@ namespace DotNet.Util
                     {
                         DbConnection.Open();
                     }
-                    DbDataAdapter.Fill(dataSet, tableName);
+                    // 先填临时 DataSet。失败时调用方传入的 DataSet 保持原样，成功后再合并。
+                    if (dataSet == null)
+                    {
+                        throw new ArgumentNullException(nameof(dataSet));
+                    }
+                    var stagingSet = new DataSet();
+                    DbDataAdapter.Fill(stagingSet, tableName);
+                    dataSet.Merge(stagingSet);
 
                     SetBackParamValue(dbParameters);
                 }
@@ -850,6 +850,55 @@ namespace DotNet.Util
             }
             return dataSet;
         }
+
+        /// <summary>
+        /// 为 Fill 准备一张不指向调用方实例的临时表。无架构时新建，有架构时克隆，避免适配器直接改调用方的表。
+        /// </summary>
+        private static DataTable CreateFillStaging(DataTable target)
+        {
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (target.Columns.Count == 0)
+            {
+                return new DataTable(string.IsNullOrEmpty(target.TableName) ? "DotNet" : target.TableName);
+            }
+
+            return target.Clone();
+        }
+
+        /// <summary>
+        /// 把已成功填充的临时表导入调用方的表。空表走 Merge 以保留列架构；已有列时按列名追加行，不按主键合并。
+        /// </summary>
+        private static void ImportFilledRows(DataTable target, DataTable staging)
+        {
+            if (target.Columns.Count == 0 && target.Rows.Count == 0 && target.Constraints.Count == 0)
+            {
+                target.Merge(staging);
+                return;
+            }
+
+            foreach (DataColumn column in staging.Columns)
+            {
+                if (!target.Columns.Contains(column.ColumnName))
+                {
+                    target.Columns.Add(column.ColumnName, column.DataType);
+                }
+            }
+
+            foreach (DataRow row in staging.Rows)
+            {
+                var newRow = target.NewRow();
+                foreach (DataColumn column in staging.Columns)
+                {
+                    newRow[column.ColumnName] = row[column];
+                }
+                target.Rows.Add(newRow);
+            }
+        }
+
         /// <summary>
         /// 获取数据库当前时间
         /// </summary>

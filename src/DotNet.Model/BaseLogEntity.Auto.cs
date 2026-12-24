@@ -148,61 +148,61 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldCompanyId))
+            if (dr.TryGetInt32(FieldCompanyId, out var mappedFieldCompanyId))
             {
-                CompanyId = BaseUtil.ConvertToInt(dr[FieldCompanyId]);
+                CompanyId = mappedFieldCompanyId;
             }
-            if (dr.ContainsColumn(FieldUserId))
+            if (dr.TryGetInt32(FieldUserId, out var mappedFieldUserId))
             {
-                UserId = BaseUtil.ConvertToInt(dr[FieldUserId]);
+                UserId = mappedFieldUserId;
             }
-            if (dr.ContainsColumn(FieldUserName))
+            if (dr.TryGetString(FieldUserName, out var mappedFieldUserName))
             {
-                UserName = BaseUtil.ConvertToString(dr[FieldUserName]);
+                UserName = mappedFieldUserName;
             }
-            if (dr.ContainsColumn(FieldRealName))
+            if (dr.TryGetString(FieldRealName, out var mappedFieldRealName))
             {
-                RealName = BaseUtil.ConvertToString(dr[FieldRealName]);
+                RealName = mappedFieldRealName;
             }
-            if (dr.ContainsColumn(FieldService))
+            if (dr.TryGetString(FieldService, out var mappedFieldService))
             {
-                Service = BaseUtil.ConvertToString(dr[FieldService]);
+                Service = mappedFieldService;
             }
-            if (dr.ContainsColumn(FieldTaskId))
+            if (dr.TryGetString(FieldTaskId, out var mappedFieldTaskId))
             {
-                TaskId = BaseUtil.ConvertToString(dr[FieldTaskId]);
+                TaskId = mappedFieldTaskId;
             }
-            if (dr.ContainsColumn(FieldParameters))
+            if (dr.TryGetString(FieldParameters, out var mappedFieldParameters))
             {
-                Parameters = BaseUtil.ConvertToString(dr[FieldParameters]);
+                Parameters = mappedFieldParameters;
             }
-            if (dr.ContainsColumn(FieldClientIp))
+            if (dr.TryGetString(FieldClientIp, out var mappedFieldClientIp))
             {
-                ClientIp = BaseUtil.ConvertToString(dr[FieldClientIp]);
+                ClientIp = mappedFieldClientIp;
             }
-            if (dr.ContainsColumn(FieldServerIp))
+            if (dr.TryGetString(FieldServerIp, out var mappedFieldServerIp))
             {
-                ServerIp = BaseUtil.ConvertToString(dr[FieldServerIp]);
+                ServerIp = mappedFieldServerIp;
             }
-            if (dr.ContainsColumn(FieldUrlReferrer))
+            if (dr.TryGetString(FieldUrlReferrer, out var mappedFieldUrlReferrer))
             {
-                UrlReferrer = BaseUtil.ConvertToString(dr[FieldUrlReferrer]);
+                UrlReferrer = mappedFieldUrlReferrer;
             }
-            if (dr.ContainsColumn(FieldWebUrl))
+            if (dr.TryGetString(FieldWebUrl, out var mappedFieldWebUrl))
             {
-                WebUrl = BaseUtil.ConvertToString(dr[FieldWebUrl]);
+                WebUrl = mappedFieldWebUrl;
             }
-            if (dr.ContainsColumn(FieldElapsedTicks))
+            if (dr.TryGetNullableDecimal(FieldElapsedTicks, out var mappedFieldElapsedTicks))
             {
-                ElapsedTicks = BaseUtil.ConvertToNullableDecimal(dr[FieldElapsedTicks]);
+                ElapsedTicks = mappedFieldElapsedTicks;
             }
-            if (dr.ContainsColumn(FieldStartTime))
+            if (dr.TryGetNullableDateTime(FieldStartTime, out var mappedFieldStartTime))
             {
-                StartTime = BaseUtil.ConvertToNullableDateTime(dr[FieldStartTime]);
+                StartTime = mappedFieldStartTime;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

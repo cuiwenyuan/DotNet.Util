@@ -221,15 +221,16 @@ namespace DotNet.Util
         /// <param name="connectionString">数据库连接字符串</param>
         /// <returns>数据库连接</returns>
         /// <remarks>
-        /// ⚠️ B-7：本方法**不检查 InTransaction**，会无条件 Close + Dispose 旧连接。
-        /// 若在 BeginTransaction() 之后调用本方法（或 GetDbConnection(connectionString)），
-        /// 事务所属的连接会被静默销毁，留下一个连接已释放的 _dbTransaction，
-        /// 后续命令绑定该事务将抛异常或出现不可预期行为。
-        /// 注意 Dispose() 是检查 !InTransaction 的，两者语义不一致。
-        /// 事务期间请勿调用本方法；需要换连接串时应先提交或回滚事务。
+        /// 事务期间拒绝重建连接。Dispose 已经跳过事务中的连接，这里保持一致。
+        /// 需要换连接串时，先提交或回滚事务。
         /// </remarks>
         public virtual IDbConnection Open(string connectionString)
         {
+            if (InTransaction)
+            {
+                throw new InvalidOperationException("事务尚未结束，不能重建数据库连接。请先提交或回滚。");
+            }
+
             // 若是空的话才打开，不可以，每次应该打开新的数据库连接才对，这样才能保证不是一个数据库连接上执行的
             ConnectionString = connectionString;
             //修复：重复调用 Open 时先释放旧的连接，避免连接泄漏/连接池耗尽
@@ -267,6 +268,7 @@ namespace DotNet.Util
                 if (_dbConnection.State == ConnectionState.Open)
                 {
                     ServerVersion = _dbConnection.ServerVersion;
+                    DbUtil.RememberSqlServerVersion(ConnectionString, ServerVersion);
                 }
                 return _dbConnection;
             }

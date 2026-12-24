@@ -156,5 +156,38 @@ namespace DotNet.Util.Tests.Util
             Assert.False(entity.IsValid(out var message));
             Assert.Contains("不能超过", message);
         }
+
+        [Fact]
+        public void GetFrom_MissingColumn_DoesNotOverwritePreset()
+        {
+            var table = new DataTable();
+            table.Columns.Add("Name", typeof(string));
+            table.Rows.Add("kept");
+            var entity = new BaseSequenceEntity { Sequence = 42, Name = "old" };
+            using (var reader = table.CreateDataReader())
+            {
+                Assert.True(reader.Read());
+                entity.GetFrom(reader);
+            }
+
+            Assert.Equal("kept", entity.Name);
+            Assert.Equal(42, entity.Sequence);
+        }
+
+        [Fact]
+        public void GetFrom_TypedInt_DoesNotBoxThroughString()
+        {
+            var table = new DataTable();
+            table.Columns.Add("Sequence", typeof(int));
+            table.Rows.Add(7);
+            var entity = new BaseSequenceEntity();
+            using (var reader = table.CreateDataReader())
+            {
+                Assert.True(reader.Read());
+                entity.GetFrom(reader);
+            }
+
+            Assert.Equal(7, entity.Sequence);
+        }
     }
 }

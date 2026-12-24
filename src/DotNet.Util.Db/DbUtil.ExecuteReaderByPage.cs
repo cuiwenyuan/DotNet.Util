@@ -115,18 +115,22 @@ namespace DotNet.Util
         {
             sortExpression = GetSafeSortExpression(sortExpression);
             sortDirection = GetSafeSortDirection(sortDirection);
-            var sqlCount = recordCount - ((pageNo - 1) * pageSize) > pageSize ? pageSize.ToString() : (recordCount - ((pageNo - 1) * pageSize)).ToString();
-            var sqlStart = ((pageNo - 1) * pageSize).ToString();
-            var sqlEnd = (pageNo * pageSize).ToString();
+            var sqlCount = GetPageRowCount(recordCount, pageNo, pageSize);
+            GetPageRange(pageNo, pageSize, out var sqlStart, out var sqlEnd);
 
             var commandText = string.Empty;
 
             switch (dbHelper.CurrentDbType)
             {
                 case CurrentDbType.SqlServer:
+                    if (SupportsSqlServerOffsetFetch(dbHelper))
+                    {
+                        commandText = "SELECT * FROM (" + sql + ") T ORDER BY " + sortExpression + " " + sortDirection
+                                      + " OFFSET " + sqlStart + " ROWS FETCH NEXT " + pageSize + " ROWS ONLY";
+                        break;
+                    }
+                    goto case CurrentDbType.Db2;
                 case CurrentDbType.Db2:
-                    sqlStart = ((pageNo - 1) * pageSize).ToString();
-                    sqlEnd = (pageNo * pageSize).ToString();
                     //修复：兼容已包裹的 "(SELECT ...)"，并正确去掉 SELECT 前缀，避免破坏SQL
                     var rowNumberSql = sql;
                     if (rowNumberSql.StartsWith("(", StringComparison.Ordinal) && rowNumberSql.EndsWith(")", StringComparison.Ordinal))
@@ -157,7 +161,6 @@ namespace DotNet.Util
                     {
                         sql = " (" + sql + ") ";
                     }
-                    sqlStart = ((pageNo - 1) * pageSize).ToString();
                     commandText = string.Format("SELECT * FROM {0} ORDER BY {1} {2} LIMIT {3},{4}", sql, sortExpression, sortDirection, sqlStart, pageSize);
                     break;
                 case CurrentDbType.PostgreSql:
@@ -165,7 +168,6 @@ namespace DotNet.Util
                     {
                         sql = " (" + sql + ") ";
                     }
-                    sqlStart = ((pageNo - 1) * pageSize).ToString();
                     commandText = string.Format("SELECT * FROM {0} ORDER BY {1} {2} LIMIT {3} OFFSET {4}", sql, sortExpression, sortDirection, pageSize, sqlStart);
                     break;
             }
@@ -248,8 +250,7 @@ namespace DotNet.Util
         public static IDataReader ExecuteReaderByPage(this IDbHelper dbHelper, string tableName, string selectField, int pageNo, int pageSize, string conditions, IDbDataParameter[] dbParameters, string orderBy, string currentIndex = null, int commandTimeout = 30)
         {
             orderBy = GetSafeSortExpression(orderBy);
-            var sqlStart = ((pageNo - 1) * pageSize).ToString();
-            var sqlEnd = (pageNo * pageSize).ToString();
+            GetPageRange(pageNo, pageSize, out var sqlStart, out var sqlEnd);
             if (currentIndex == null)
             {
                 currentIndex = string.Empty;
@@ -271,7 +272,14 @@ namespace DotNet.Util
             }
             else if (dbHelper.CurrentDbType == CurrentDbType.SqlServer)
             {
-                sb.Append(string.Format("SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY {0}) AS RowIndex, " + selectField + " FROM {1} {2}) AS PageTable WHERE RowIndex <={3} AND RowIndex >{4} ", orderBy, tableName, conditions, sqlEnd, sqlStart));
+                if (SupportsSqlServerOffsetFetch(dbHelper))
+                {
+                    sb.Append(string.Format("SELECT {0} FROM {1} {2} ORDER BY {3} OFFSET {4} ROWS FETCH NEXT {5} ROWS ONLY", selectField, tableName, conditions, orderBy, sqlStart, pageSize));
+                }
+                else
+                {
+                    sb.Append(string.Format("SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY {0}) AS RowIndex, " + selectField + " FROM {1} {2}) AS PageTable WHERE RowIndex <={3} AND RowIndex >{4} ", orderBy, tableName, conditions, sqlEnd, sqlStart));
+                }
             }
             else if (dbHelper.CurrentDbType == CurrentDbType.MySql || dbHelper.CurrentDbType == CurrentDbType.SQLite)
             {

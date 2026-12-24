@@ -108,41 +108,41 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldUserCompanyId))
+            if (dr.TryGetInt32(FieldUserCompanyId, out var mappedFieldUserCompanyId))
             {
-                UserCompanyId = BaseUtil.ConvertToInt(dr[FieldUserCompanyId]);
+                UserCompanyId = mappedFieldUserCompanyId;
             }
-            if (dr.ContainsColumn(FieldUserSubCompanyId))
+            if (dr.TryGetInt32(FieldUserSubCompanyId, out var mappedFieldUserSubCompanyId))
             {
-                UserSubCompanyId = BaseUtil.ConvertToInt(dr[FieldUserSubCompanyId]);
+                UserSubCompanyId = mappedFieldUserSubCompanyId;
             }
-            if (dr.ContainsColumn(FieldSource))
+            if (dr.TryGetString(FieldSource, out var mappedFieldSource))
             {
-                Source = BaseUtil.ConvertToString(dr[FieldSource]);
+                Source = mappedFieldSource;
             }
-            if (dr.ContainsColumn(FieldMessageType))
+            if (dr.TryGetString(FieldMessageType, out var mappedFieldMessageType))
             {
-                MessageType = BaseUtil.ConvertToString(dr[FieldMessageType]);
+                MessageType = mappedFieldMessageType;
             }
-            if (dr.ContainsColumn(FieldRecipient))
+            if (dr.TryGetString(FieldRecipient, out var mappedFieldRecipient))
             {
-                Recipient = BaseUtil.ConvertToString(dr[FieldRecipient]);
+                Recipient = mappedFieldRecipient;
             }
-            if (dr.ContainsColumn(FieldSubject))
+            if (dr.TryGetString(FieldSubject, out var mappedFieldSubject))
             {
-                Subject = BaseUtil.ConvertToString(dr[FieldSubject]);
+                Subject = mappedFieldSubject;
             }
-            if (dr.ContainsColumn(FieldBody))
+            if (dr.TryGetString(FieldBody, out var mappedFieldBody))
             {
-                Body = BaseUtil.ConvertToString(dr[FieldBody]);
+                Body = mappedFieldBody;
             }
-            if (dr.ContainsColumn(FieldFailCount))
+            if (dr.TryGetNullableInt32(FieldFailCount, out var mappedFieldFailCount))
             {
-                FailCount = BaseUtil.ConvertToNullableInt(dr[FieldFailCount]);
+                FailCount = mappedFieldFailCount;
             }
-            if (dr.ContainsColumn(FieldError))
+            if (dr.TryGetString(FieldError, out var mappedFieldError))
             {
-                Error = BaseUtil.ConvertToString(dr[FieldError]);
+                Error = mappedFieldError;
             }
             return this;
         }

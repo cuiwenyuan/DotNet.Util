@@ -185,6 +185,31 @@ namespace DotNet.Util.Tests.Util
         }
 
         [Fact]
+        public void GetJosnValue_NestedObject_DoesNotTruncate()
+        {
+            var value = JsonUtil.GetJosnValue("{\"a\":{\"b\":1,\"c\":\"x\"}}", "a");
+
+            Assert.Equal("{\"b\":1,\"c\":\"x\"}", value);
+        }
+
+        [Fact]
+        public void ToXml_EscapesAttributeAmpersand()
+        {
+            var xml = JsonUtil.ToXml("{\"item\":{\"id\":\"1\",\"note\":\"a&b\"}}", true);
+
+            Assert.Contains("a&amp;b", xml);
+            Assert.DoesNotContain("note=\"a&b\"", xml);
+        }
+
+        [Fact]
+        public void JsonToDataTable_KeepsCommaInsideValue()
+        {
+            var dt = JsonUtil.JsonToDataTable("{\"t\":[{\"name\":\"a,b\"}]}");
+
+            Assert.Equal("a,b", dt.Rows[0]["name"].ToString());
+        }
+
+        [Fact]
         public void GetJosnValue_CaseSensitiveLookup()
         {
             // 修复 R9-5：按 "id" 取应得 2，而非被 "Id" 覆盖

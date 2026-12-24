@@ -380,7 +380,7 @@ namespace DotNet.Business
         {
             // 当前是自增量，并且是Oracle数据库
             // Oracle的最大Sequence长度为30位
-            sequenceName = sequenceName.ToUpper().Cut(30);
+            sequenceName = RequireSqlIdentifier(sequenceName.ToUpper().Cut(30));
             DbHelper.SequenceExists(sequenceName);
             return DbHelper.ExecuteScalar("SELECT " + sequenceName + ".NEXTVAL FROM DUAL ")?.ToString();
         }
@@ -394,7 +394,7 @@ namespace DotNet.Business
         {
             // 当前是自增量，并且是Oracle数据库
             // Oracle的最大Sequence长度为30位
-            sequenceName = sequenceName.ToUpper().Cut(30);
+            sequenceName = RequireSqlIdentifier(sequenceName.ToUpper().Cut(30));
             DbHelper.SequenceExists(sequenceName);
             return DbHelper.ExecuteScalar("SELECT " + sequenceName + ".CURRVAL FROM DUAL ")?.ToString();
         }
@@ -406,8 +406,31 @@ namespace DotNet.Business
         /// <returns></returns>
         public string GetDb2Sequence(string sequenceName)
         {
-            // 当前是自增量，并且是DB2数据库
-            return DbHelper.ExecuteScalar("SELECT NEXTVAL FOR " + sequenceName.ToUpper() + " FROM sysibm.sysdummy1").ToString();
+            // 当前是自增量，并且是DB2数据库。名称会拼进 SQL，只允许标识符字符。
+            sequenceName = RequireSqlIdentifier(sequenceName.ToUpper());
+            return DbHelper.ExecuteScalar("SELECT NEXTVAL FOR " + sequenceName + " FROM sysibm.sysdummy1").ToString();
+        }
+
+        /// <summary>
+        /// 序列名会直接拼进 SQL。只接受字母、数字和下划线，拒绝注释符和语句分隔符。
+        /// </summary>
+        private static string RequireSqlIdentifier(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                throw new ArgumentException("序列名不能为空。", nameof(name));
+            }
+
+            for (var i = 0; i < name.Length; i++)
+            {
+                var ch = name[i];
+                if (!(char.IsLetterOrDigit(ch) || ch == '_'))
+                {
+                    throw new ArgumentException("序列名只能包含字母、数字和下划线。", nameof(name));
+                }
+            }
+
+            return name;
         }
 
         #region public string Increment(string name) 获得序列号
@@ -495,6 +518,8 @@ namespace DotNet.Business
                     case CurrentDbType.Access:
                     case CurrentDbType.MySql:
                     case CurrentDbType.SqlServer:
+                    case CurrentDbType.PostgreSql:
+                    case CurrentDbType.SQLite:
                         entity = GetEntityByAdd(name);
                         UpdateSequence(name);
                         break;
@@ -654,6 +679,8 @@ namespace DotNet.Business
                     case CurrentDbType.Access:
                     case CurrentDbType.MySql:
                     case CurrentDbType.SqlServer:
+                    case CurrentDbType.PostgreSql:
+                    case CurrentDbType.SQLite:
                         sequenceEntity = GetEntityByAdd(name);
                         UpdateReduction(name);
                         break;
@@ -886,6 +913,8 @@ namespace DotNet.Business
                     case CurrentDbType.Access:
                     case CurrentDbType.MySql:
                     case CurrentDbType.SqlServer:
+                    case CurrentDbType.PostgreSql:
+                    case CurrentDbType.SQLite:
                         var entity = GetEntityByAdd(name);
                         UpdateSequence(name, sequenceCount);
                         // 这里循环产生ID数组

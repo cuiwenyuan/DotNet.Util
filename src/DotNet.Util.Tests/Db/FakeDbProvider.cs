@@ -14,7 +14,7 @@ using DotNet.Util;
 
 namespace DotNet.Util.Tests.Db
 {
-    internal sealed class TestDbHelper : DbHelper
+    internal class TestDbHelper : DbHelper
     {
         public TestDbHelper()
         {
@@ -74,7 +74,7 @@ namespace DotNet.Util.Tests.Db
         public override DbParameter CreateParameter() => new FakeDbParameter();
     }
 
-    internal sealed class FakeDbConnection : DbConnection
+    internal class FakeDbConnection : DbConnection
     {
         private ConnectionState _state = ConnectionState.Closed;
 
@@ -110,7 +110,7 @@ namespace DotNet.Util.Tests.Db
         }
     }
 
-    internal sealed class FakeDbCommand : DbCommand
+    internal class FakeDbCommand : DbCommand
     {
         private readonly FakeDbParameterCollection _parameters = new FakeDbParameterCollection();
         private DbConnection? _connection;

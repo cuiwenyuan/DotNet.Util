@@ -103,6 +103,7 @@ namespace DotNet.Util
                 if (_dbConnection.State == ConnectionState.Open)
                 {
                     ServerVersion = _dbConnection.ServerVersion;
+                    DbUtil.RememberSqlServerVersion(ConnectionString, ServerVersion);
                 }
                 return _dbConnection;
             }

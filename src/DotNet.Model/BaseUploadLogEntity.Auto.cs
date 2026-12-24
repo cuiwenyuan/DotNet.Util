@@ -100,37 +100,37 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldUserCompanyId))
+            if (dr.TryGetInt32(FieldUserCompanyId, out var mappedFieldUserCompanyId))
             {
-                UserCompanyId = BaseUtil.ConvertToInt(dr[FieldUserCompanyId]);
+                UserCompanyId = mappedFieldUserCompanyId;
             }
-            if (dr.ContainsColumn(FieldUserSubCompanyId))
+            if (dr.TryGetInt32(FieldUserSubCompanyId, out var mappedFieldUserSubCompanyId))
             {
-                UserSubCompanyId = BaseUtil.ConvertToInt(dr[FieldUserSubCompanyId]);
+                UserSubCompanyId = mappedFieldUserSubCompanyId;
             }
-            if (dr.ContainsColumn(FieldFileName))
+            if (dr.TryGetString(FieldFileName, out var mappedFieldFileName))
             {
-                FileName = BaseUtil.ConvertToString(dr[FieldFileName]);
+                FileName = mappedFieldFileName;
             }
-            if (dr.ContainsColumn(FieldFileExtension))
+            if (dr.TryGetString(FieldFileExtension, out var mappedFieldFileExtension))
             {
-                FileExtension = BaseUtil.ConvertToString(dr[FieldFileExtension]);
+                FileExtension = mappedFieldFileExtension;
             }
-            if (dr.ContainsColumn(FieldFilePath))
+            if (dr.TryGetString(FieldFilePath, out var mappedFieldFilePath))
             {
-                FilePath = BaseUtil.ConvertToString(dr[FieldFilePath]);
+                FilePath = mappedFieldFilePath;
             }
-            if (dr.ContainsColumn(FieldFileSize))
+            if (dr.TryGetNullableInt32(FieldFileSize, out var mappedFieldFileSize))
             {
-                FileSize = BaseUtil.ConvertToNullableInt(dr[FieldFileSize]);
+                FileSize = mappedFieldFileSize;
             }
-            if (dr.ContainsColumn(FieldRemark))
+            if (dr.TryGetString(FieldRemark, out var mappedFieldRemark))
             {
-                Remark = BaseUtil.ConvertToString(dr[FieldRemark]);
+                Remark = mappedFieldRemark;
             }
             return this;
         }

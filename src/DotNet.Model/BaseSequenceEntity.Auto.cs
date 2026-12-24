@@ -100,37 +100,37 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldName))
+            if (dr.TryGetString(FieldName, out var mappedFieldName))
             {
-                Name = BaseUtil.ConvertToString(dr[FieldName]);
+                Name = mappedFieldName;
             }
-            if (dr.ContainsColumn(FieldPrefix))
+            if (dr.TryGetString(FieldPrefix, out var mappedFieldPrefix))
             {
-                Prefix = BaseUtil.ConvertToString(dr[FieldPrefix]);
+                Prefix = mappedFieldPrefix;
             }
-            if (dr.ContainsColumn(FieldDelimiter))
+            if (dr.TryGetString(FieldDelimiter, out var mappedFieldDelimiter))
             {
-                Delimiter = BaseUtil.ConvertToString(dr[FieldDelimiter]);
+                Delimiter = mappedFieldDelimiter;
             }
-            if (dr.ContainsColumn(FieldSequence))
+            if (dr.TryGetInt32(FieldSequence, out var mappedFieldSequence))
             {
-                Sequence = BaseUtil.ConvertToInt(dr[FieldSequence]);
+                Sequence = mappedFieldSequence;
             }
-            if (dr.ContainsColumn(FieldReduction))
+            if (dr.TryGetInt32(FieldReduction, out var mappedFieldReduction))
             {
-                Reduction = BaseUtil.ConvertToInt(dr[FieldReduction]);
+                Reduction = mappedFieldReduction;
             }
-            if (dr.ContainsColumn(FieldStep))
+            if (dr.TryGetInt32(FieldStep, out var mappedFieldStep))
             {
-                Step = BaseUtil.ConvertToInt(dr[FieldStep]);
+                Step = mappedFieldStep;
             }
-            if (dr.ContainsColumn(FieldIsVisible))
+            if (dr.TryGetInt32(FieldIsVisible, out var mappedFieldIsVisible))
             {
-                IsVisible = BaseUtil.ConvertToInt(dr[FieldIsVisible]);
+                IsVisible = mappedFieldIsVisible;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

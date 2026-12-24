@@ -100,37 +100,37 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldResourceCategory))
+            if (dr.TryGetString(FieldResourceCategory, out var mappedFieldResourceCategory))
             {
-                ResourceCategory = BaseUtil.ConvertToString(dr[FieldResourceCategory]);
+                ResourceCategory = mappedFieldResourceCategory;
             }
-            if (dr.ContainsColumn(FieldResourceId))
+            if (dr.TryGetString(FieldResourceId, out var mappedFieldResourceId))
             {
-                ResourceId = BaseUtil.ConvertToString(dr[FieldResourceId]);
+                ResourceId = mappedFieldResourceId;
             }
-            if (dr.ContainsColumn(FieldPermissionId))
+            if (dr.TryGetString(FieldPermissionId, out var mappedFieldPermissionId))
             {
-                PermissionId = BaseUtil.ConvertToString(dr[FieldPermissionId]);
+                PermissionId = mappedFieldPermissionId;
             }
-            if (dr.ContainsColumn(FieldCompanyId))
+            if (dr.TryGetInt32(FieldCompanyId, out var mappedFieldCompanyId))
             {
-                CompanyId = BaseUtil.ConvertToInt(dr[FieldCompanyId]);
+                CompanyId = mappedFieldCompanyId;
             }
-            if (dr.ContainsColumn(FieldCompanyName))
+            if (dr.TryGetString(FieldCompanyName, out var mappedFieldCompanyName))
             {
-                CompanyName = BaseUtil.ConvertToString(dr[FieldCompanyName]);
+                CompanyName = mappedFieldCompanyName;
             }
-            if (dr.ContainsColumn(FieldPermissionConstraint))
+            if (dr.TryGetString(FieldPermissionConstraint, out var mappedFieldPermissionConstraint))
             {
-                PermissionConstraint = BaseUtil.ConvertToString(dr[FieldPermissionConstraint]);
+                PermissionConstraint = mappedFieldPermissionConstraint;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

@@ -100,37 +100,37 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldUserId))
+            if (dr.TryGetInt32(FieldUserId, out var mappedFieldUserId))
             {
-                UserId = BaseUtil.ConvertToInt(dr[FieldUserId]);
+                UserId = mappedFieldUserId;
             }
-            if (dr.ContainsColumn(FieldName))
+            if (dr.TryGetString(FieldName, out var mappedFieldName))
             {
-                Name = BaseUtil.ConvertToString(dr[FieldName]);
+                Name = mappedFieldName;
             }
-            if (dr.ContainsColumn(FieldAccessToken))
+            if (dr.TryGetString(FieldAccessToken, out var mappedFieldAccessToken))
             {
-                AccessToken = BaseUtil.ConvertToString(dr[FieldAccessToken]);
+                AccessToken = mappedFieldAccessToken;
             }
-            if (dr.ContainsColumn(FieldRefreshToken))
+            if (dr.TryGetString(FieldRefreshToken, out var mappedFieldRefreshToken))
             {
-                RefreshToken = BaseUtil.ConvertToString(dr[FieldRefreshToken]);
+                RefreshToken = mappedFieldRefreshToken;
             }
-            if (dr.ContainsColumn(FieldOpenId))
+            if (dr.TryGetString(FieldOpenId, out var mappedFieldOpenId))
             {
-                OpenId = BaseUtil.ConvertToString(dr[FieldOpenId]);
+                OpenId = mappedFieldOpenId;
             }
-            if (dr.ContainsColumn(FieldUnionId))
+            if (dr.TryGetString(FieldUnionId, out var mappedFieldUnionId))
             {
-                UnionId = BaseUtil.ConvertToString(dr[FieldUnionId]);
+                UnionId = mappedFieldUnionId;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

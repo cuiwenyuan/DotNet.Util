@@ -228,101 +228,101 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldParentId))
+            if (dr.TryGetInt32(FieldParentId, out var mappedFieldParentId))
             {
-                ParentId = BaseUtil.ConvertToInt(dr[FieldParentId]);
+                ParentId = mappedFieldParentId;
             }
-            if (dr.ContainsColumn(FieldCode))
+            if (dr.TryGetString(FieldCode, out var mappedFieldCode))
             {
-                Code = BaseUtil.ConvertToString(dr[FieldCode]);
+                Code = mappedFieldCode;
             }
-            if (dr.ContainsColumn(FieldName))
+            if (dr.TryGetString(FieldName, out var mappedFieldName))
             {
-                Name = BaseUtil.ConvertToString(dr[FieldName]);
+                Name = mappedFieldName;
             }
-            if (dr.ContainsColumn(FieldCategoryCode))
+            if (dr.TryGetString(FieldCategoryCode, out var mappedFieldCategoryCode))
             {
-                CategoryCode = BaseUtil.ConvertToString(dr[FieldCategoryCode]);
+                CategoryCode = mappedFieldCategoryCode;
             }
-            if (dr.ContainsColumn(FieldImageUrl))
+            if (dr.TryGetString(FieldImageUrl, out var mappedFieldImageUrl))
             {
-                ImageUrl = BaseUtil.ConvertToString(dr[FieldImageUrl]);
+                ImageUrl = mappedFieldImageUrl;
             }
-            if (dr.ContainsColumn(FieldImageIndex))
+            if (dr.TryGetString(FieldImageIndex, out var mappedFieldImageIndex))
             {
-                ImageIndex = BaseUtil.ConvertToString(dr[FieldImageIndex]);
+                ImageIndex = mappedFieldImageIndex;
             }
-            if (dr.ContainsColumn(FieldSelectedImageIndex))
+            if (dr.TryGetString(FieldSelectedImageIndex, out var mappedFieldSelectedImageIndex))
             {
-                SelectedImageIndex = BaseUtil.ConvertToString(dr[FieldSelectedImageIndex]);
+                SelectedImageIndex = mappedFieldSelectedImageIndex;
             }
-            if (dr.ContainsColumn(FieldNavigateUrl))
+            if (dr.TryGetString(FieldNavigateUrl, out var mappedFieldNavigateUrl))
             {
-                NavigateUrl = BaseUtil.ConvertToString(dr[FieldNavigateUrl]);
+                NavigateUrl = mappedFieldNavigateUrl;
             }
-            if (dr.ContainsColumn(FieldTarget))
+            if (dr.TryGetString(FieldTarget, out var mappedFieldTarget))
             {
-                Target = BaseUtil.ConvertToString(dr[FieldTarget]);
+                Target = mappedFieldTarget;
             }
-            if (dr.ContainsColumn(FieldFormName))
+            if (dr.TryGetString(FieldFormName, out var mappedFieldFormName))
             {
-                FormName = BaseUtil.ConvertToString(dr[FieldFormName]);
+                FormName = mappedFieldFormName;
             }
-            if (dr.ContainsColumn(FieldAssemblyName))
+            if (dr.TryGetString(FieldAssemblyName, out var mappedFieldAssemblyName))
             {
-                AssemblyName = BaseUtil.ConvertToString(dr[FieldAssemblyName]);
+                AssemblyName = mappedFieldAssemblyName;
             }
-            if (dr.ContainsColumn(FieldPermissionScopeTables))
+            if (dr.TryGetString(FieldPermissionScopeTables, out var mappedFieldPermissionScopeTables))
             {
-                PermissionScopeTables = BaseUtil.ConvertToString(dr[FieldPermissionScopeTables]);
+                PermissionScopeTables = mappedFieldPermissionScopeTables;
             }
-            if (dr.ContainsColumn(FieldIsMenu))
+            if (dr.TryGetInt32(FieldIsMenu, out var mappedFieldIsMenu))
             {
-                IsMenu = BaseUtil.ConvertToInt(dr[FieldIsMenu]);
+                IsMenu = mappedFieldIsMenu;
             }
-            if (dr.ContainsColumn(FieldIsPublic))
+            if (dr.TryGetInt32(FieldIsPublic, out var mappedFieldIsPublic))
             {
-                IsPublic = BaseUtil.ConvertToInt(dr[FieldIsPublic]);
+                IsPublic = mappedFieldIsPublic;
             }
-            if (dr.ContainsColumn(FieldIsExpand))
+            if (dr.TryGetInt32(FieldIsExpand, out var mappedFieldIsExpand))
             {
-                IsExpand = BaseUtil.ConvertToInt(dr[FieldIsExpand]);
+                IsExpand = mappedFieldIsExpand;
             }
-            if (dr.ContainsColumn(FieldIsScope))
+            if (dr.TryGetInt32(FieldIsScope, out var mappedFieldIsScope))
             {
-                IsScope = BaseUtil.ConvertToInt(dr[FieldIsScope]);
+                IsScope = mappedFieldIsScope;
             }
-            if (dr.ContainsColumn(FieldIsVisible))
+            if (dr.TryGetInt32(FieldIsVisible, out var mappedFieldIsVisible))
             {
-                IsVisible = BaseUtil.ConvertToInt(dr[FieldIsVisible]);
+                IsVisible = mappedFieldIsVisible;
             }
-            if (dr.ContainsColumn(FieldAllowEdit))
+            if (dr.TryGetInt32(FieldAllowEdit, out var mappedFieldAllowEdit))
             {
-                AllowEdit = BaseUtil.ConvertToInt(dr[FieldAllowEdit]);
+                AllowEdit = mappedFieldAllowEdit;
             }
-            if (dr.ContainsColumn(FieldAllowDelete))
+            if (dr.TryGetInt32(FieldAllowDelete, out var mappedFieldAllowDelete))
             {
-                AllowDelete = BaseUtil.ConvertToInt(dr[FieldAllowDelete]);
+                AllowDelete = mappedFieldAllowDelete;
             }
-            if (dr.ContainsColumn(FieldLastCall))
+            if (dr.TryGetNullableDateTime(FieldLastCall, out var mappedFieldLastCall))
             {
-                LastCall = BaseUtil.ConvertToNullableDateTime(dr[FieldLastCall]);
+                LastCall = mappedFieldLastCall;
             }
-            if (dr.ContainsColumn(FieldWebBrowser))
+            if (dr.TryGetString(FieldWebBrowser, out var mappedFieldWebBrowser))
             {
-                WebBrowser = BaseUtil.ConvertToString(dr[FieldWebBrowser]);
+                WebBrowser = mappedFieldWebBrowser;
             }
-            if (dr.ContainsColumn(FieldAuthorizedDays))
+            if (dr.TryGetInt32(FieldAuthorizedDays, out var mappedFieldAuthorizedDays))
             {
-                AuthorizedDays = BaseUtil.ConvertToInt(dr[FieldAuthorizedDays]);
+                AuthorizedDays = mappedFieldAuthorizedDays;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

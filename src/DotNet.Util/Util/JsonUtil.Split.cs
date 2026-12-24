@@ -136,9 +136,10 @@ namespace DotNet.Util
                         }
                         #endregion
                     }
-                    catch
+                    catch (Exception ex)
                     {
-
+                        LogUtil.WriteException(ex, "JsonSplit.Split");
+                        throw;
                     }
                     finally
                     {

@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using DotNet.Util;
 
 namespace DotNet.Model
 {
@@ -24,6 +25,11 @@ namespace DotNet.Model
         /// 建立 _ordinals 时的列数，用于在 reader 切换结果集后使缓存失效
         /// </summary>
         private int _ordinalsFieldCount = -1;
+
+        /// <summary>
+        /// 列类型缓存。与序号缓存一起在结果集切换后失效。
+        /// </summary>
+        private Type[] _fieldTypes;
 
         /// <summary>
         /// 构造函数
@@ -66,8 +72,29 @@ namespace DotNet.Model
 
                 _ordinals = map;
                 _ordinalsFieldCount = fieldCount;
+                _fieldTypes = null;
                 return map;
             }
+        }
+
+        private Type FieldType(int ordinal)
+        {
+            var fieldCount = _dr.FieldCount;
+            var types = _fieldTypes;
+            if (types == null || types.Length != fieldCount)
+            {
+                types = new Type[fieldCount];
+                _fieldTypes = types;
+            }
+
+            var type = types[ordinal];
+            if (type == null)
+            {
+                type = _dr.GetFieldType(ordinal) ?? typeof(object);
+                types[ordinal] = type;
+            }
+
+            return type;
         }
         #endregion
 
@@ -107,5 +134,242 @@ namespace DotNet.Model
             return Ordinals.ContainsKey(columnName);
         }
         #endregion
+
+        /// <summary>
+        /// 列存在时按序号读取字符串。DBNull 得到 null。列不存在返回 false。
+        /// </summary>
+        public bool TryReadString(string columnName, out string value)
+        {
+            if (!Ordinals.TryGetValue(columnName, out var ordinal))
+            {
+                value = null;
+                return false;
+            }
+
+            if (_dr.IsDBNull(ordinal))
+            {
+                value = null;
+                return true;
+            }
+
+            if (FieldType(ordinal) == typeof(string))
+            {
+                value = _dr.GetString(ordinal);
+                return true;
+            }
+
+            value = BaseUtil.ConvertToString(_dr.GetValue(ordinal));
+            return true;
+        }
+
+        /// <summary>
+        /// 列存在时按序号读取整数。DBNull 得到 0，与 ConvertToInt 一致。
+        /// </summary>
+        public bool TryReadInt32(string columnName, out int value)
+        {
+            if (!Ordinals.TryGetValue(columnName, out var ordinal))
+            {
+                value = 0;
+                return false;
+            }
+
+            if (_dr.IsDBNull(ordinal))
+            {
+                value = 0;
+                return true;
+            }
+
+            var type = FieldType(ordinal);
+            if (type == typeof(int))
+            {
+                value = _dr.GetInt32(ordinal);
+                return true;
+            }
+
+            if (type == typeof(short))
+            {
+                value = _dr.GetInt16(ordinal);
+                return true;
+            }
+
+            if (type == typeof(byte))
+            {
+                value = _dr.GetByte(ordinal);
+                return true;
+            }
+
+            if (type == typeof(long))
+            {
+                var number = _dr.GetInt64(ordinal);
+                value = number >= int.MinValue && number <= int.MaxValue ? (int)number : 0;
+                return true;
+            }
+
+            value = BaseUtil.ConvertToInt(_dr.GetValue(ordinal));
+            return true;
+        }
+
+        /// <summary>
+        /// 列存在时按序号读取可空整数。DBNull 得到 null。
+        /// </summary>
+        public bool TryReadNullableInt32(string columnName, out int? value)
+        {
+            if (!Ordinals.TryGetValue(columnName, out var ordinal))
+            {
+                value = null;
+                return false;
+            }
+
+            if (_dr.IsDBNull(ordinal))
+            {
+                value = null;
+                return true;
+            }
+
+            var type = FieldType(ordinal);
+            if (type == typeof(int))
+            {
+                value = _dr.GetInt32(ordinal);
+                return true;
+            }
+
+            if (type == typeof(short))
+            {
+                value = _dr.GetInt16(ordinal);
+                return true;
+            }
+
+            if (type == typeof(byte))
+            {
+                value = _dr.GetByte(ordinal);
+                return true;
+            }
+
+            if (type == typeof(long))
+            {
+                var number = _dr.GetInt64(ordinal);
+                value = number >= int.MinValue && number <= int.MaxValue ? (int)number : (int?)null;
+                return true;
+            }
+
+            value = BaseUtil.ConvertToNullableInt(_dr.GetValue(ordinal));
+            return true;
+        }
+
+        /// <summary>
+        /// 列存在时按序号读取可空字节。越界得到 null，与 ConvertToNullableByteInt 一致。
+        /// </summary>
+        public bool TryReadNullableByte(string columnName, out byte? value)
+        {
+            if (!Ordinals.TryGetValue(columnName, out var ordinal))
+            {
+                value = null;
+                return false;
+            }
+
+            if (_dr.IsDBNull(ordinal))
+            {
+                value = null;
+                return true;
+            }
+
+            var type = FieldType(ordinal);
+            if (type == typeof(byte))
+            {
+                value = _dr.GetByte(ordinal);
+                return true;
+            }
+
+            if (type == typeof(int))
+            {
+                var number = _dr.GetInt32(ordinal);
+                value = number >= 0 && number <= byte.MaxValue ? (byte)number : (byte?)null;
+                return true;
+            }
+
+            value = BaseUtil.ConvertToNullableByteInt(_dr.GetValue(ordinal));
+            return true;
+        }
+
+        /// <summary>
+        /// 列存在时按序号读取时间。DBNull 得到 DateTime.MinValue，与 ConvertToDateTime 一致。
+        /// </summary>
+        public bool TryReadDateTime(string columnName, out DateTime value)
+        {
+            if (!Ordinals.TryGetValue(columnName, out var ordinal))
+            {
+                value = default;
+                return false;
+            }
+
+            if (_dr.IsDBNull(ordinal))
+            {
+                value = DateTime.MinValue;
+                return true;
+            }
+
+            if (FieldType(ordinal) == typeof(DateTime))
+            {
+                value = _dr.GetDateTime(ordinal);
+                return true;
+            }
+
+            value = BaseUtil.ConvertToDateTime(_dr.GetValue(ordinal));
+            return true;
+        }
+
+        /// <summary>
+        /// 列存在时按序号读取可空时间。DBNull 得到 null。
+        /// </summary>
+        public bool TryReadNullableDateTime(string columnName, out DateTime? value)
+        {
+            if (!Ordinals.TryGetValue(columnName, out var ordinal))
+            {
+                value = null;
+                return false;
+            }
+
+            if (_dr.IsDBNull(ordinal))
+            {
+                value = null;
+                return true;
+            }
+
+            if (FieldType(ordinal) == typeof(DateTime))
+            {
+                value = _dr.GetDateTime(ordinal);
+                return true;
+            }
+
+            value = BaseUtil.ConvertToNullableDateTime(_dr.GetValue(ordinal));
+            return true;
+        }
+
+        /// <summary>
+        /// 列存在时按序号读取可空小数。DBNull 得到 null。
+        /// </summary>
+        public bool TryReadNullableDecimal(string columnName, out decimal? value)
+        {
+            if (!Ordinals.TryGetValue(columnName, out var ordinal))
+            {
+                value = null;
+                return false;
+            }
+
+            if (_dr.IsDBNull(ordinal))
+            {
+                value = null;
+                return true;
+            }
+
+            if (FieldType(ordinal) == typeof(decimal))
+            {
+                value = _dr.GetDecimal(ordinal);
+                return true;
+            }
+
+            value = BaseUtil.ConvertToNullableDecimal(_dr.GetValue(ordinal));
+            return true;
+        }
     }
 }

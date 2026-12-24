@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Threading;
 using DotNet.Util;
 using Xunit;
 
@@ -165,6 +167,22 @@ namespace DotNet.Util.Tests.Util
             Assert.True(ValidateUtil.CheckEmail("troy.cui@qq.com"));
             Assert.True(ValidateUtil.CheckEmail(""));
             Assert.False(ValidateUtil.CheckEmail("abc"));
+        }
+
+        [Fact]
+        public void IsNumeric_BoxedDouble_IgnoresCurrentCulture()
+        {
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                Assert.True(ValidateUtil.IsNumeric(1234.56d));
+                Assert.True(ValidateUtil.IsDouble(1234.56d));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
         }
 
         [Fact]

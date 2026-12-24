@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Data;
-using System.Text.RegularExpressions;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace DotNet.Util
 {
@@ -12,13 +12,6 @@ namespace DotNet.Util
     /// </summary>
     public partial class JsonUtil
     {
-        #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
-        // 模式串与 RegexOptions 与原实现逐字一致，匹配语义不变。
-        private static readonly Regex TableNameRegex = new(@"(?<={)[^:]+(?=:\[)", RegexOptions.IgnoreCase);
-
-        private static readonly Regex RowRegex = new(@"(?<={)[^}]+(?=})");
-        #endregion
-
         #region json 处理
 
         /// <summary>
@@ -83,65 +76,47 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string GetJosnValue(string json, string key)
         {
-            var result = string.Empty;
-            if (!json.IsNullOrEmpty())
+            if (json.IsNullOrEmpty() || key.IsNullOrEmpty())
             {
-                var jsonDic = Split(json);
-                if (jsonDic.ContainsKey(key))
-                {
-                    result = jsonDic[key];
-                }
-                else
-                {
-                    #region 字符串截取
-                    key = "\"" + key.Trim('"') + "\"";
-                    // 修复 R9-5：JSON 键大小写敏感，回退字符串截取也用 Ordinal（与 Split 一致）
-                    var index = json.IndexOf(key, StringComparison.Ordinal) + key.Length + 1;
-                    if (index > key.Length + 1)
-                    {
-                        var end = 0;
-                        for (var i = index; i < json.Length; i++)
-                        {
-                            switch (json[i])
-                            {
-                                case '{':
-                                    end = json.IndexOf('}', i) + 1;
-                                    goto endfor;
-                                case '[':
-                                    end = json.IndexOf(']', i) + 1;
-                                    goto endfor;
-                                case '"':
-                                    end = json.IndexOf('"', i) + 1;
-                                    goto endfor;
-                                case '\'':
-                                    end = json.IndexOf('\'', i) + 1;
-                                    goto endfor;
-                                case ' ':
-                                    continue;
-                                default:
-                                    end = json.IndexOf(',', i);
-                                    if (end == -1)
-                                    {
-                                        end = json.IndexOf('}', index);
-                                    }
-                                    goto endfor;
+                return string.Empty;
+            }
 
-                            }
-                        }
-                    endfor:
-                        if (end > index)
+            try
+            {
+                var token = JToken.Parse(json);
+                JToken found = null;
+                if (token is JObject obj)
+                {
+                    found = obj[key];
+                }
+                else if (token is JArray array)
+                {
+                    foreach (var item in array)
+                    {
+                        if (item is JObject child && child[key] != null)
                         {
-                            //index = json.IndexOf('"', index + key.Length + 1) + 1;
-                            result = json.Substring(index, end - index);
-                            //过滤引号或空格
-                            result = result.Trim(new char[] { '"', ' ', '\'' });
+                            found = child[key];
+                            break;
                         }
                     }
-                    #endregion
                 }
-                jsonDic = null;
+
+                if (found == null || found.Type == JTokenType.Null)
+                {
+                    return string.Empty;
+                }
+
+                if (found.Type == JTokenType.String)
+                {
+                    return found.Value<string>() ?? string.Empty;
+                }
+
+                return found.ToString(Formatting.None);
             }
-            return result;
+            catch (JsonException)
+            {
+                return string.Empty;
+            }
         }
 
         /// <summary>
@@ -287,7 +262,7 @@ namespace DotNet.Util
             {
                 if (!jsonDic.ContainsKey(kv.Key) && (kv.Key != parentName || !useForInnerText))
                 {
-                    sb.AppendFormat(" {0}=\"{1}\"", kv.Key, kv.Value);//先忽略同名属性，内部InnerText节点，
+                    sb.AppendFormat(" {0}=\"{1}\"", kv.Key, EscapeXmlAttribute(kv.Value));//先忽略同名属性，内部InnerText节点，
                 }
             }
             sb.Append(">");
@@ -303,6 +278,16 @@ namespace DotNet.Util
 
             return sb.Return();
         }
+        private static string EscapeXmlAttribute(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return value ?? string.Empty;
+            }
+
+            return value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+        }
+
         private static string FormatCdata(string text)
         {
             if (text.LastIndexOfAny(new char[] { '<', '>', '&' }) > -1 && !text.StartsWith("<![CDATA["))
@@ -321,56 +306,63 @@ namespace DotNet.Util
         /// <returns></returns>
         public static DataTable JsonToDataTable(string json)
         {
-            //转换json格式
-            json = json.Replace(",\"", "*\"").Replace("\":", "\"#");
-            //取出表名   
-            var rg = TableNameRegex;
-            var strName = rg.Match(json).Value;
-            DataTable tb = null;
-            //去除表名   
-            json = json.Substring(json.IndexOf("[", StringComparison.OrdinalIgnoreCase) + 1);
-            json = json.Substring(0, json.IndexOf("]", StringComparison.OrdinalIgnoreCase));
-
-            //获取数据   
-            rg = RowRegex;
-            var mc = rg.Matches(json);
-            for (var i = 0; i < mc.Count; i++)
+            if (string.IsNullOrEmpty(json))
             {
-                var strRow = mc[i].Value;
-                var strRows = strRow.Split('*');
+                return null;
+            }
 
-                //创建表   
-                if (tb == null)
+            var token = JToken.Parse(json);
+            JArray rows = null;
+            var tableName = string.Empty;
+            if (token is JObject root)
+            {
+                foreach (var property in root.Properties())
                 {
-                    tb = new DataTable();
-                    tb.TableName = strName;
-                    foreach (var str in strRows)
+                    if (property.Value is JArray array)
                     {
-                        var dc = new DataColumn();
-                        var strCell = str.Split('#');
-
-                        if (strCell[0].Substring(0, 1) == "\"")
-                        {
-                            var a = strCell[0].Length;
-                            dc.ColumnName = strCell[0].Substring(1, a - 2);
-                        }
-                        else
-                        {
-                            dc.ColumnName = strCell[0];
-                        }
-                        tb.Columns.Add(dc);
+                        tableName = property.Name;
+                        rows = array;
+                        break;
                     }
-                    tb.AcceptChanges();
+                }
+            }
+            else if (token is JArray array)
+            {
+                rows = array;
+            }
+
+            if (rows == null)
+            {
+                return null;
+            }
+
+            var tb = new DataTable(tableName);
+            foreach (var item in rows)
+            {
+                if (!(item is JObject rowObject))
+                {
+                    continue;
                 }
 
-                //增加内容   
-                var dr = tb.NewRow();
-                for (var r = 0; r < strRows.Length; r++)
+                foreach (var property in rowObject.Properties())
                 {
-                    dr[r] = strRows[r].Split('#')[1].Trim().Replace("，", ",").Replace("：", ":").Replace("\"", "");
+                    if (!tb.Columns.Contains(property.Name))
+                    {
+                        tb.Columns.Add(property.Name, typeof(string));
+                    }
                 }
+
+                var dr = tb.NewRow();
+                foreach (var property in rowObject.Properties())
+                {
+                    dr[property.Name] = property.Value == null || property.Value.Type == JTokenType.Null
+                        ? string.Empty
+                        : property.Value.Type == JTokenType.String
+                            ? property.Value.Value<string>()
+                            : property.Value.ToString(Formatting.None);
+                }
+
                 tb.Rows.Add(dr);
-                tb.AcceptChanges();
             }
 
             return tb;

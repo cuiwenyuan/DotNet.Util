@@ -84,29 +84,29 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldUserCompanyId))
+            if (dr.TryGetInt32(FieldUserCompanyId, out var mappedFieldUserCompanyId))
             {
-                UserCompanyId = BaseUtil.ConvertToInt(dr[FieldUserCompanyId]);
+                UserCompanyId = mappedFieldUserCompanyId;
             }
-            if (dr.ContainsColumn(FieldUserSubCompanyId))
+            if (dr.TryGetInt32(FieldUserSubCompanyId, out var mappedFieldUserSubCompanyId))
             {
-                UserSubCompanyId = BaseUtil.ConvertToInt(dr[FieldUserSubCompanyId]);
+                UserSubCompanyId = mappedFieldUserSubCompanyId;
             }
-            if (dr.ContainsColumn(FieldFiscalYear))
+            if (dr.TryGetNullableInt32(FieldFiscalYear, out var mappedFieldFiscalYear))
             {
-                FiscalYear = BaseUtil.ConvertToNullableInt(dr[FieldFiscalYear]);
+                FiscalYear = mappedFieldFiscalYear;
             }
-            if (dr.ContainsColumn(FieldFiscalMonth))
+            if (dr.TryGetNullableByte(FieldFiscalMonth, out var mappedFieldFiscalMonth))
             {
-                FiscalMonth = BaseUtil.ConvertToNullableByteInt(dr[FieldFiscalMonth]);
+                FiscalMonth = mappedFieldFiscalMonth;
             }
-            if (dr.ContainsColumn(FieldFiscalDay))
+            if (dr.TryGetNullableByte(FieldFiscalDay, out var mappedFieldFiscalDay))
             {
-                FiscalDay = BaseUtil.ConvertToNullableByteInt(dr[FieldFiscalDay]);
+                FiscalDay = mappedFieldFiscalDay;
             }
-            if (dr.ContainsColumn(FieldTransactionDate))
+            if (dr.TryGetNullableDateTime(FieldTransactionDate, out var mappedFieldTransactionDate))
             {
-                TransactionDate = BaseUtil.ConvertToNullableDateTime(dr[FieldTransactionDate]);
+                TransactionDate = mappedFieldTransactionDate;
             }
             return this;
         }

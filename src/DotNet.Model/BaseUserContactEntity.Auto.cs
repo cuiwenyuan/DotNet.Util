@@ -212,93 +212,93 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldUserId))
+            if (dr.TryGetInt32(FieldUserId, out var mappedFieldUserId))
             {
-                UserId = BaseUtil.ConvertToInt(dr[FieldUserId]);
+                UserId = mappedFieldUserId;
             }
-            if (dr.ContainsColumn(FieldShowEmail))
+            if (dr.TryGetInt32(FieldShowEmail, out var mappedFieldShowEmail))
             {
-                ShowEmail = BaseUtil.ConvertToInt(dr[FieldShowEmail]);
+                ShowEmail = mappedFieldShowEmail;
             }
-            if (dr.ContainsColumn(FieldEmail))
+            if (dr.TryGetString(FieldEmail, out var mappedFieldEmail))
             {
-                Email = BaseUtil.ConvertToString(dr[FieldEmail]);
+                Email = mappedFieldEmail;
             }
-            if (dr.ContainsColumn(FieldEmailValidated))
+            if (dr.TryGetInt32(FieldEmailValidated, out var mappedFieldEmailValidated))
             {
-                EmailValidated = BaseUtil.ConvertToInt(dr[FieldEmailValidated]);
+                EmailValidated = mappedFieldEmailValidated;
             }
-            if (dr.ContainsColumn(FieldShowMobile))
+            if (dr.TryGetNullableByte(FieldShowMobile, out var mappedFieldShowMobile))
             {
-                ShowMobile = BaseUtil.ConvertToNullableByteInt(dr[FieldShowMobile]);
+                ShowMobile = mappedFieldShowMobile;
             }
-            if (dr.ContainsColumn(FieldMobile))
+            if (dr.TryGetString(FieldMobile, out var mappedFieldMobile))
             {
-                Mobile = BaseUtil.ConvertToString(dr[FieldMobile]);
+                Mobile = mappedFieldMobile;
             }
-            if (dr.ContainsColumn(FieldMobileValidated))
+            if (dr.TryGetInt32(FieldMobileValidated, out var mappedFieldMobileValidated))
             {
-                MobileValidated = BaseUtil.ConvertToInt(dr[FieldMobileValidated]);
+                MobileValidated = mappedFieldMobileValidated;
             }
-            if (dr.ContainsColumn(FieldMobileValidatedTime))
+            if (dr.TryGetNullableDateTime(FieldMobileValidatedTime, out var mappedFieldMobileValidatedTime))
             {
-                MobileValidatedTime = BaseUtil.ConvertToNullableDateTime(dr[FieldMobileValidatedTime]);
+                MobileValidatedTime = mappedFieldMobileValidatedTime;
             }
-            if (dr.ContainsColumn(FieldShortNumber))
+            if (dr.TryGetString(FieldShortNumber, out var mappedFieldShortNumber))
             {
-                ShortNumber = BaseUtil.ConvertToString(dr[FieldShortNumber]);
+                ShortNumber = mappedFieldShortNumber;
             }
-            if (dr.ContainsColumn(FieldTelephone))
+            if (dr.TryGetString(FieldTelephone, out var mappedFieldTelephone))
             {
-                Telephone = BaseUtil.ConvertToString(dr[FieldTelephone]);
+                Telephone = mappedFieldTelephone;
             }
-            if (dr.ContainsColumn(FieldExtension))
+            if (dr.TryGetString(FieldExtension, out var mappedFieldExtension))
             {
-                Extension = BaseUtil.ConvertToString(dr[FieldExtension]);
+                Extension = mappedFieldExtension;
             }
-            if (dr.ContainsColumn(FieldQq))
+            if (dr.TryGetString(FieldQq, out var mappedFieldQq))
             {
-                Qq = BaseUtil.ConvertToString(dr[FieldQq]);
+                Qq = mappedFieldQq;
             }
-            if (dr.ContainsColumn(FieldWw))
+            if (dr.TryGetString(FieldWw, out var mappedFieldWw))
             {
-                Ww = BaseUtil.ConvertToString(dr[FieldWw]);
+                Ww = mappedFieldWw;
             }
-            if (dr.ContainsColumn(FieldIm))
+            if (dr.TryGetString(FieldIm, out var mappedFieldIm))
             {
-                Im = BaseUtil.ConvertToString(dr[FieldIm]);
+                Im = mappedFieldIm;
             }
-            if (dr.ContainsColumn(FieldWeChat))
+            if (dr.TryGetString(FieldWeChat, out var mappedFieldWeChat))
             {
-                WeChat = BaseUtil.ConvertToString(dr[FieldWeChat]);
+                WeChat = mappedFieldWeChat;
             }
-            if (dr.ContainsColumn(FieldWeChatValidated))
+            if (dr.TryGetInt32(FieldWeChatValidated, out var mappedFieldWeChatValidated))
             {
-                WeChatValidated = BaseUtil.ConvertToInt(dr[FieldWeChatValidated]);
+                WeChatValidated = mappedFieldWeChatValidated;
             }
-            if (dr.ContainsColumn(FieldWeChatOpenId))
+            if (dr.TryGetString(FieldWeChatOpenId, out var mappedFieldWeChatOpenId))
             {
-                WeChatOpenId = BaseUtil.ConvertToString(dr[FieldWeChatOpenId]);
+                WeChatOpenId = mappedFieldWeChatOpenId;
             }
-            if (dr.ContainsColumn(FieldCompanyId))
+            if (dr.TryGetInt32(FieldCompanyId, out var mappedFieldCompanyId))
             {
-                CompanyId = BaseUtil.ConvertToInt(dr[FieldCompanyId]);
+                CompanyId = mappedFieldCompanyId;
             }
-            if (dr.ContainsColumn(FieldCompanyEmail))
+            if (dr.TryGetString(FieldCompanyEmail, out var mappedFieldCompanyEmail))
             {
-                CompanyEmail = BaseUtil.ConvertToString(dr[FieldCompanyEmail]);
+                CompanyEmail = mappedFieldCompanyEmail;
             }
-            if (dr.ContainsColumn(FieldEmergencyContact))
+            if (dr.TryGetString(FieldEmergencyContact, out var mappedFieldEmergencyContact))
             {
-                EmergencyContact = BaseUtil.ConvertToString(dr[FieldEmergencyContact]);
+                EmergencyContact = mappedFieldEmergencyContact;
             }
-            if (dr.ContainsColumn(FieldEmergencyMobile))
+            if (dr.TryGetString(FieldEmergencyMobile, out var mappedFieldEmergencyMobile))
             {
-                EmergencyMobile = BaseUtil.ConvertToString(dr[FieldEmergencyMobile]);
+                EmergencyMobile = mappedFieldEmergencyMobile;
             }
-            if (dr.ContainsColumn(FieldEmergencyTelephone))
+            if (dr.TryGetString(FieldEmergencyTelephone, out var mappedFieldEmergencyTelephone))
             {
-                EmergencyTelephone = BaseUtil.ConvertToString(dr[FieldEmergencyTelephone]);
+                EmergencyTelephone = mappedFieldEmergencyTelephone;
             }
             return this;
         }

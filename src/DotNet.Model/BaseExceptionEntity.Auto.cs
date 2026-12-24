@@ -164,69 +164,69 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldEventId))
+            if (dr.TryGetNullableInt32(FieldEventId, out var mappedFieldEventId))
             {
-                EventId = BaseUtil.ConvertToNullableInt(dr[FieldEventId]);
+                EventId = mappedFieldEventId;
             }
-            if (dr.ContainsColumn(FieldCategory))
+            if (dr.TryGetString(FieldCategory, out var mappedFieldCategory))
             {
-                Category = BaseUtil.ConvertToString(dr[FieldCategory]);
+                Category = mappedFieldCategory;
             }
-            if (dr.ContainsColumn(FieldPriority))
+            if (dr.TryGetNullableInt32(FieldPriority, out var mappedFieldPriority))
             {
-                Priority = BaseUtil.ConvertToNullableInt(dr[FieldPriority]);
+                Priority = mappedFieldPriority;
             }
-            if (dr.ContainsColumn(FieldSeverity))
+            if (dr.TryGetString(FieldSeverity, out var mappedFieldSeverity))
             {
-                Severity = BaseUtil.ConvertToString(dr[FieldSeverity]);
+                Severity = mappedFieldSeverity;
             }
-            if (dr.ContainsColumn(FieldTitle))
+            if (dr.TryGetString(FieldTitle, out var mappedFieldTitle))
             {
-                Title = BaseUtil.ConvertToString(dr[FieldTitle]);
+                Title = mappedFieldTitle;
             }
-            if (dr.ContainsColumn(FieldTimestamp))
+            if (dr.TryGetNullableDateTime(FieldTimestamp, out var mappedFieldTimestamp))
             {
-                Timestamp = BaseUtil.ConvertToNullableDateTime(dr[FieldTimestamp]);
+                Timestamp = mappedFieldTimestamp;
             }
-            if (dr.ContainsColumn(FieldMachineName))
+            if (dr.TryGetString(FieldMachineName, out var mappedFieldMachineName))
             {
-                MachineName = BaseUtil.ConvertToString(dr[FieldMachineName]);
+                MachineName = mappedFieldMachineName;
             }
-            if (dr.ContainsColumn(FieldIpAddress))
+            if (dr.TryGetString(FieldIpAddress, out var mappedFieldIpAddress))
             {
-                IpAddress = BaseUtil.ConvertToString(dr[FieldIpAddress]);
+                IpAddress = mappedFieldIpAddress;
             }
-            if (dr.ContainsColumn(FieldAppDomainName))
+            if (dr.TryGetString(FieldAppDomainName, out var mappedFieldAppDomainName))
             {
-                AppDomainName = BaseUtil.ConvertToString(dr[FieldAppDomainName]);
+                AppDomainName = mappedFieldAppDomainName;
             }
-            if (dr.ContainsColumn(FieldProcessId))
+            if (dr.TryGetString(FieldProcessId, out var mappedFieldProcessId))
             {
-                ProcessId = BaseUtil.ConvertToString(dr[FieldProcessId]);
+                ProcessId = mappedFieldProcessId;
             }
-            if (dr.ContainsColumn(FieldProcessName))
+            if (dr.TryGetString(FieldProcessName, out var mappedFieldProcessName))
             {
-                ProcessName = BaseUtil.ConvertToString(dr[FieldProcessName]);
+                ProcessName = mappedFieldProcessName;
             }
-            if (dr.ContainsColumn(FieldThreadName))
+            if (dr.TryGetString(FieldThreadName, out var mappedFieldThreadName))
             {
-                ThreadName = BaseUtil.ConvertToString(dr[FieldThreadName]);
+                ThreadName = mappedFieldThreadName;
             }
-            if (dr.ContainsColumn(FieldWin32ThreadId))
+            if (dr.TryGetString(FieldWin32ThreadId, out var mappedFieldWin32ThreadId))
             {
-                Win32ThreadId = BaseUtil.ConvertToString(dr[FieldWin32ThreadId]);
+                Win32ThreadId = mappedFieldWin32ThreadId;
             }
-            if (dr.ContainsColumn(FieldMessage))
+            if (dr.TryGetString(FieldMessage, out var mappedFieldMessage))
             {
-                Message = BaseUtil.ConvertToString(dr[FieldMessage]);
+                Message = mappedFieldMessage;
             }
-            if (dr.ContainsColumn(FieldFormattedMessage))
+            if (dr.TryGetString(FieldFormattedMessage, out var mappedFieldFormattedMessage))
             {
-                FormattedMessage = BaseUtil.ConvertToString(dr[FieldFormattedMessage]);
+                FormattedMessage = mappedFieldFormattedMessage;
             }
             return this;
         }

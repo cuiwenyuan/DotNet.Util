@@ -1,5 +1,6 @@
 using System;
 using System.Data;
+using System.Globalization;
 using DotNet.Util;
 using Xunit;
 
@@ -166,6 +167,22 @@ namespace DotNet.Util.Tests.Util
         {
             Assert.Null(BaseUtil.ConvertToString(DBNull.Value));
             Assert.Equal("x", BaseUtil.ConvertToString("x"));
+            Assert.Equal(string.Empty, BaseUtil.ConvertToString(null));
+        }
+
+        [Fact]
+        public void ConvertToString_UsesInvariantCulture()
+        {
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                Assert.Equal("1234.56", BaseUtil.ConvertToString(1234.56d));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
         }
 
         [Fact]

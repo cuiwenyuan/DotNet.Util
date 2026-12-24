@@ -268,121 +268,121 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldUserId))
+            if (dr.TryGetInt32(FieldUserId, out var mappedFieldUserId))
             {
-                UserId = BaseUtil.ConvertToInt(dr[FieldUserId]);
+                UserId = mappedFieldUserId;
             }
-            if (dr.ContainsColumn(FieldUserPassword))
+            if (dr.TryGetString(FieldUserPassword, out var mappedFieldUserPassword))
             {
-                UserPassword = BaseUtil.ConvertToString(dr[FieldUserPassword]);
+                UserPassword = mappedFieldUserPassword;
             }
-            if (dr.ContainsColumn(FieldOpenId))
+            if (dr.TryGetString(FieldOpenId, out var mappedFieldOpenId))
             {
-                OpenId = BaseUtil.ConvertToString(dr[FieldOpenId]);
+                OpenId = mappedFieldOpenId;
             }
-            if (dr.ContainsColumn(FieldAllowStartTime))
+            if (dr.TryGetNullableDateTime(FieldAllowStartTime, out var mappedFieldAllowStartTime))
             {
-                AllowStartTime = BaseUtil.ConvertToNullableDateTime(dr[FieldAllowStartTime]);
+                AllowStartTime = mappedFieldAllowStartTime;
             }
-            if (dr.ContainsColumn(FieldAllowEndTime))
+            if (dr.TryGetNullableDateTime(FieldAllowEndTime, out var mappedFieldAllowEndTime))
             {
-                AllowEndTime = BaseUtil.ConvertToNullableDateTime(dr[FieldAllowEndTime]);
+                AllowEndTime = mappedFieldAllowEndTime;
             }
-            if (dr.ContainsColumn(FieldLockStartTime))
+            if (dr.TryGetNullableDateTime(FieldLockStartTime, out var mappedFieldLockStartTime))
             {
-                LockStartTime = BaseUtil.ConvertToNullableDateTime(dr[FieldLockStartTime]);
+                LockStartTime = mappedFieldLockStartTime;
             }
-            if (dr.ContainsColumn(FieldLockEndTime))
+            if (dr.TryGetNullableDateTime(FieldLockEndTime, out var mappedFieldLockEndTime))
             {
-                LockEndTime = BaseUtil.ConvertToNullableDateTime(dr[FieldLockEndTime]);
+                LockEndTime = mappedFieldLockEndTime;
             }
-            if (dr.ContainsColumn(FieldFirstVisitTime))
+            if (dr.TryGetNullableDateTime(FieldFirstVisitTime, out var mappedFieldFirstVisitTime))
             {
-                FirstVisitTime = BaseUtil.ConvertToNullableDateTime(dr[FieldFirstVisitTime]);
+                FirstVisitTime = mappedFieldFirstVisitTime;
             }
-            if (dr.ContainsColumn(FieldPreviousVisitTime))
+            if (dr.TryGetNullableDateTime(FieldPreviousVisitTime, out var mappedFieldPreviousVisitTime))
             {
-                PreviousVisitTime = BaseUtil.ConvertToNullableDateTime(dr[FieldPreviousVisitTime]);
+                PreviousVisitTime = mappedFieldPreviousVisitTime;
             }
-            if (dr.ContainsColumn(FieldLastVisitTime))
+            if (dr.TryGetNullableDateTime(FieldLastVisitTime, out var mappedFieldLastVisitTime))
             {
-                LastVisitTime = BaseUtil.ConvertToNullableDateTime(dr[FieldLastVisitTime]);
+                LastVisitTime = mappedFieldLastVisitTime;
             }
-            if (dr.ContainsColumn(FieldChangePasswordTime))
+            if (dr.TryGetNullableDateTime(FieldChangePasswordTime, out var mappedFieldChangePasswordTime))
             {
-                ChangePasswordTime = BaseUtil.ConvertToNullableDateTime(dr[FieldChangePasswordTime]);
+                ChangePasswordTime = mappedFieldChangePasswordTime;
             }
-            if (dr.ContainsColumn(FieldLogonCount))
+            if (dr.TryGetInt32(FieldLogonCount, out var mappedFieldLogonCount))
             {
-                LogonCount = BaseUtil.ConvertToInt(dr[FieldLogonCount]);
+                LogonCount = mappedFieldLogonCount;
             }
-            if (dr.ContainsColumn(FieldConcurrentUser))
+            if (dr.TryGetInt32(FieldConcurrentUser, out var mappedFieldConcurrentUser))
             {
-                ConcurrentUser = BaseUtil.ConvertToInt(dr[FieldConcurrentUser]);
+                ConcurrentUser = mappedFieldConcurrentUser;
             }
-            if (dr.ContainsColumn(FieldShowCount))
+            if (dr.TryGetInt32(FieldShowCount, out var mappedFieldShowCount))
             {
-                ShowCount = BaseUtil.ConvertToInt(dr[FieldShowCount]);
+                ShowCount = mappedFieldShowCount;
             }
-            if (dr.ContainsColumn(FieldPasswordErrorCount))
+            if (dr.TryGetInt32(FieldPasswordErrorCount, out var mappedFieldPasswordErrorCount))
             {
-                PasswordErrorCount = BaseUtil.ConvertToInt(dr[FieldPasswordErrorCount]);
+                PasswordErrorCount = mappedFieldPasswordErrorCount;
             }
-            if (dr.ContainsColumn(FieldUserOnline))
+            if (dr.TryGetInt32(FieldUserOnline, out var mappedFieldUserOnline))
             {
-                UserOnline = BaseUtil.ConvertToInt(dr[FieldUserOnline]);
+                UserOnline = mappedFieldUserOnline;
             }
-            if (dr.ContainsColumn(FieldCheckIpAddress))
+            if (dr.TryGetInt32(FieldCheckIpAddress, out var mappedFieldCheckIpAddress))
             {
-                CheckIpAddress = BaseUtil.ConvertToInt(dr[FieldCheckIpAddress]);
+                CheckIpAddress = mappedFieldCheckIpAddress;
             }
-            if (dr.ContainsColumn(FieldVerificationCode))
+            if (dr.TryGetString(FieldVerificationCode, out var mappedFieldVerificationCode))
             {
-                VerificationCode = BaseUtil.ConvertToString(dr[FieldVerificationCode]);
+                VerificationCode = mappedFieldVerificationCode;
             }
-            if (dr.ContainsColumn(FieldIpAddress))
+            if (dr.TryGetString(FieldIpAddress, out var mappedFieldIpAddress))
             {
-                IpAddress = BaseUtil.ConvertToString(dr[FieldIpAddress]);
+                IpAddress = mappedFieldIpAddress;
             }
-            if (dr.ContainsColumn(FieldMacAddress))
+            if (dr.TryGetString(FieldMacAddress, out var mappedFieldMacAddress))
             {
-                MacAddress = BaseUtil.ConvertToString(dr[FieldMacAddress]);
+                MacAddress = mappedFieldMacAddress;
             }
-            if (dr.ContainsColumn(FieldQuestion))
+            if (dr.TryGetString(FieldQuestion, out var mappedFieldQuestion))
             {
-                Question = BaseUtil.ConvertToString(dr[FieldQuestion]);
+                Question = mappedFieldQuestion;
             }
-            if (dr.ContainsColumn(FieldAnswerQuestion))
+            if (dr.TryGetString(FieldAnswerQuestion, out var mappedFieldAnswerQuestion))
             {
-                AnswerQuestion = BaseUtil.ConvertToString(dr[FieldAnswerQuestion]);
+                AnswerQuestion = mappedFieldAnswerQuestion;
             }
-            if (dr.ContainsColumn(FieldSalt))
+            if (dr.TryGetString(FieldSalt, out var mappedFieldSalt))
             {
-                Salt = BaseUtil.ConvertToString(dr[FieldSalt]);
+                Salt = mappedFieldSalt;
             }
-            if (dr.ContainsColumn(FieldOpenIdTimeoutTime))
+            if (dr.TryGetNullableDateTime(FieldOpenIdTimeoutTime, out var mappedFieldOpenIdTimeoutTime))
             {
-                OpenIdTimeoutTime = BaseUtil.ConvertToNullableDateTime(dr[FieldOpenIdTimeoutTime]);
+                OpenIdTimeoutTime = mappedFieldOpenIdTimeoutTime;
             }
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldIpAddressName))
+            if (dr.TryGetString(FieldIpAddressName, out var mappedFieldIpAddressName))
             {
-                IpAddressName = BaseUtil.ConvertToString(dr[FieldIpAddressName]);
+                IpAddressName = mappedFieldIpAddressName;
             }
-            if (dr.ContainsColumn(FieldPasswordStrength))
+            if (dr.TryGetNullableByte(FieldPasswordStrength, out var mappedFieldPasswordStrength))
             {
-                PasswordStrength = BaseUtil.ConvertToNullableByteInt(dr[FieldPasswordStrength]);
+                PasswordStrength = mappedFieldPasswordStrength;
             }
-            if (dr.ContainsColumn(FieldComputerName))
+            if (dr.TryGetString(FieldComputerName, out var mappedFieldComputerName))
             {
-                ComputerName = BaseUtil.ConvertToString(dr[FieldComputerName]);
+                ComputerName = mappedFieldComputerName;
             }
-            if (dr.ContainsColumn(FieldNeedModifyPassword))
+            if (dr.TryGetInt32(FieldNeedModifyPassword, out var mappedFieldNeedModifyPassword))
             {
-                NeedModifyPassword = BaseUtil.ConvertToInt(dr[FieldNeedModifyPassword]);
+                NeedModifyPassword = mappedFieldNeedModifyPassword;
             }
             return this;
         }

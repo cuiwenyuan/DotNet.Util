@@ -76,25 +76,25 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldTableName))
+            if (dr.TryGetString(FieldTableName, out var mappedFieldTableName))
             {
-                TableName = BaseUtil.ConvertToString(dr[FieldTableName]);
+                TableName = mappedFieldTableName;
             }
-            if (dr.ContainsColumn(FieldTableDescription))
+            if (dr.TryGetString(FieldTableDescription, out var mappedFieldTableDescription))
             {
-                TableDescription = BaseUtil.ConvertToString(dr[FieldTableDescription]);
+                TableDescription = mappedFieldTableDescription;
             }
-            if (dr.ContainsColumn(FieldOperation))
+            if (dr.TryGetString(FieldOperation, out var mappedFieldOperation))
             {
-                Operation = BaseUtil.ConvertToString(dr[FieldOperation]);
+                Operation = mappedFieldOperation;
             }
-            if (dr.ContainsColumn(FieldRecordKey))
+            if (dr.TryGetString(FieldRecordKey, out var mappedFieldRecordKey))
             {
-                RecordKey = BaseUtil.ConvertToString(dr[FieldRecordKey]);
+                RecordKey = mappedFieldRecordKey;
             }
             return this;
         }

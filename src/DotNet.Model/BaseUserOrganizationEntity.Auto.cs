@@ -92,33 +92,33 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldUserId))
+            if (dr.TryGetInt32(FieldUserId, out var mappedFieldUserId))
             {
-                UserId = BaseUtil.ConvertToInt(dr[FieldUserId]);
+                UserId = mappedFieldUserId;
             }
-            if (dr.ContainsColumn(FieldCompanyId))
+            if (dr.TryGetInt32(FieldCompanyId, out var mappedFieldCompanyId))
             {
-                CompanyId = BaseUtil.ConvertToInt(dr[FieldCompanyId]);
+                CompanyId = mappedFieldCompanyId;
             }
-            if (dr.ContainsColumn(FieldSubCompanyId))
+            if (dr.TryGetInt32(FieldSubCompanyId, out var mappedFieldSubCompanyId))
             {
-                SubCompanyId = BaseUtil.ConvertToInt(dr[FieldSubCompanyId]);
+                SubCompanyId = mappedFieldSubCompanyId;
             }
-            if (dr.ContainsColumn(FieldDepartmentId))
+            if (dr.TryGetInt32(FieldDepartmentId, out var mappedFieldDepartmentId))
             {
-                DepartmentId = BaseUtil.ConvertToInt(dr[FieldDepartmentId]);
+                DepartmentId = mappedFieldDepartmentId;
             }
-            if (dr.ContainsColumn(FieldSubDepartmentId))
+            if (dr.TryGetInt32(FieldSubDepartmentId, out var mappedFieldSubDepartmentId))
             {
-                SubDepartmentId = BaseUtil.ConvertToInt(dr[FieldSubDepartmentId]);
+                SubDepartmentId = mappedFieldSubDepartmentId;
             }
-            if (dr.ContainsColumn(FieldWorkgroupId))
+            if (dr.TryGetInt32(FieldWorkgroupId, out var mappedFieldWorkgroupId))
             {
-                WorkgroupId = BaseUtil.ConvertToInt(dr[FieldWorkgroupId]);
+                WorkgroupId = mappedFieldWorkgroupId;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

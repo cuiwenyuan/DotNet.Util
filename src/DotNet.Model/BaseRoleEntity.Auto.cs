@@ -108,41 +108,41 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldSystemCode))
+            if (dr.TryGetString(FieldSystemCode, out var mappedFieldSystemCode))
             {
-                SystemCode = BaseUtil.ConvertToString(dr[FieldSystemCode]);
+                SystemCode = mappedFieldSystemCode;
             }
-            if (dr.ContainsColumn(FieldOrganizationId))
+            if (dr.TryGetInt32(FieldOrganizationId, out var mappedFieldOrganizationId))
             {
-                OrganizationId = BaseUtil.ConvertToInt(dr[FieldOrganizationId]);
+                OrganizationId = mappedFieldOrganizationId;
             }
-            if (dr.ContainsColumn(FieldCode))
+            if (dr.TryGetString(FieldCode, out var mappedFieldCode))
             {
-                Code = BaseUtil.ConvertToString(dr[FieldCode]);
+                Code = mappedFieldCode;
             }
-            if (dr.ContainsColumn(FieldName))
+            if (dr.TryGetString(FieldName, out var mappedFieldName))
             {
-                Name = BaseUtil.ConvertToString(dr[FieldName]);
+                Name = mappedFieldName;
             }
-            if (dr.ContainsColumn(FieldCategoryCode))
+            if (dr.TryGetString(FieldCategoryCode, out var mappedFieldCategoryCode))
             {
-                CategoryCode = BaseUtil.ConvertToString(dr[FieldCategoryCode]);
+                CategoryCode = mappedFieldCategoryCode;
             }
-            if (dr.ContainsColumn(FieldAllowEdit))
+            if (dr.TryGetInt32(FieldAllowEdit, out var mappedFieldAllowEdit))
             {
-                AllowEdit = BaseUtil.ConvertToInt(dr[FieldAllowEdit]);
+                AllowEdit = mappedFieldAllowEdit;
             }
-            if (dr.ContainsColumn(FieldAllowDelete))
+            if (dr.TryGetInt32(FieldAllowDelete, out var mappedFieldAllowDelete))
             {
-                AllowDelete = BaseUtil.ConvertToInt(dr[FieldAllowDelete]);
+                AllowDelete = mappedFieldAllowDelete;
             }
-            if (dr.ContainsColumn(FieldIsVisible))
+            if (dr.TryGetInt32(FieldIsVisible, out var mappedFieldIsVisible))
             {
-                IsVisible = BaseUtil.ConvertToInt(dr[FieldIsVisible]);
+                IsVisible = mappedFieldIsVisible;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

@@ -108,41 +108,41 @@ namespace DotNet.Model
         {
             GetFromExtend(dr);
             GetBase(dr);
-            if (dr.ContainsColumn(FieldDictionaryId))
+            if (dr.TryGetInt32(FieldDictionaryId, out var mappedFieldDictionaryId))
             {
-                DictionaryId = BaseUtil.ConvertToInt(dr[FieldDictionaryId]);
+                DictionaryId = mappedFieldDictionaryId;
             }
-            if (dr.ContainsColumn(FieldParentId))
+            if (dr.TryGetInt32(FieldParentId, out var mappedFieldParentId))
             {
-                ParentId = BaseUtil.ConvertToInt(dr[FieldParentId]);
+                ParentId = mappedFieldParentId;
             }
-            if (dr.ContainsColumn(FieldItemKey))
+            if (dr.TryGetString(FieldItemKey, out var mappedFieldItemKey))
             {
-                ItemKey = BaseUtil.ConvertToString(dr[FieldItemKey]);
+                ItemKey = mappedFieldItemKey;
             }
-            if (dr.ContainsColumn(FieldItemName))
+            if (dr.TryGetString(FieldItemName, out var mappedFieldItemName))
             {
-                ItemName = BaseUtil.ConvertToString(dr[FieldItemName]);
+                ItemName = mappedFieldItemName;
             }
-            if (dr.ContainsColumn(FieldItemValue))
+            if (dr.TryGetString(FieldItemValue, out var mappedFieldItemValue))
             {
-                ItemValue = BaseUtil.ConvertToString(dr[FieldItemValue]);
+                ItemValue = mappedFieldItemValue;
             }
-            if (dr.ContainsColumn(FieldLanguage))
+            if (dr.TryGetString(FieldLanguage, out var mappedFieldLanguage))
             {
-                Language = BaseUtil.ConvertToString(dr[FieldLanguage]);
+                Language = mappedFieldLanguage;
             }
-            if (dr.ContainsColumn(FieldAllowEdit))
+            if (dr.TryGetInt32(FieldAllowEdit, out var mappedFieldAllowEdit))
             {
-                AllowEdit = BaseUtil.ConvertToInt(dr[FieldAllowEdit]);
+                AllowEdit = mappedFieldAllowEdit;
             }
-            if (dr.ContainsColumn(FieldAllowDelete))
+            if (dr.TryGetInt32(FieldAllowDelete, out var mappedFieldAllowDelete))
             {
-                AllowDelete = BaseUtil.ConvertToInt(dr[FieldAllowDelete]);
+                AllowDelete = mappedFieldAllowDelete;
             }
-            if (dr.ContainsColumn(FieldDescription))
+            if (dr.TryGetString(FieldDescription, out var mappedFieldDescription))
             {
-                Description = BaseUtil.ConvertToString(dr[FieldDescription]);
+                Description = mappedFieldDescription;
             }
             return this;
         }

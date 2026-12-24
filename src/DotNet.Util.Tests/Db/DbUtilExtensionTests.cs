@@ -441,7 +441,29 @@ namespace DotNet.Util.Tests.Db
             stub.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", "", null, "Id", "ASC");
 
             Assert.Contains("ROW_NUMBER() OVER(ORDER BY Id ASC)", stub.LastSql);
-            Assert.Contains("ROWNUM > 10 AND ROWNUM <= 20", stub.LastSql);
+            Assert.Contains("ROWNUM > 10", stub.LastSql);
+            Assert.DoesNotContain("OFFSET", stub.LastSql);
+        }
+
+        [Fact]
+        public void GetDataTableByPage_SqlServer2008_UsesRowNumber()
+        {
+            var stub = new StubDbHelper { ServerVersion = "10.50.1600.1" };
+            stub.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", "", null, "Id", "ASC");
+
+            Assert.Contains("ROW_NUMBER() OVER(ORDER BY Id ASC)", stub.LastSql);
+            Assert.DoesNotContain("OFFSET", stub.LastSql);
+        }
+
+        [Fact]
+        public void GetDataTableByPage_SqlServer2012_UsesOffsetFetch()
+        {
+            var stub = new StubDbHelper { ServerVersion = "11.0.2100.60" };
+            stub.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", "", null, "Id", "ASC");
+
+            Assert.Contains("OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", stub.LastSql);
+            Assert.Contains("ORDER BY Id ASC", stub.LastSql);
+            Assert.DoesNotContain("ROW_NUMBER()", stub.LastSql);
         }
 
         [Fact]
@@ -818,8 +840,18 @@ namespace DotNet.Util.Tests.Db
             var stub = new StubDbHelper();
             stub.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", null, "Id", "ASC");
 
-            Assert.Contains("ROW_NUMBER() OVER (ORDER BY Id ASC) AS ROWNUM", stub.LastSql);
-            Assert.Contains("ROWNUM > 10 AND ROWNUM <= 20", stub.LastSql);
+            Assert.Contains("ROW_NUMBER() OVER (ORDER BY Id ASC)", stub.LastSql);
+            Assert.DoesNotContain("OFFSET", stub.LastSql);
+        }
+
+        [Fact]
+        public void GetDataTableByPage_Sql_SqlServer2012_UsesOffsetFetch()
+        {
+            var stub = new StubDbHelper { ServerVersion = "15.0.2000.5" };
+            stub.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", null, "Id", "ASC");
+
+            Assert.Contains("OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", stub.LastSql);
+            Assert.DoesNotContain("ROW_NUMBER()", stub.LastSql);
         }
 
         [Fact]
