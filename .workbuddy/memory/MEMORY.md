@@ -57,6 +57,7 @@
 - 护栏：连接串 Database 非白名单 `DotNetUtilTest`→Assert.Fail；串行集合 `SqlServerTestCollection`。
 - 坑：`Delete(table,null)` 重载二义→显式强转；`SqlBuilder.SetWhere(List)` 传 null→NRE；`BatchDelete` 无返回值（靠 `AggregateInt(MIN(Id))` 递归）；`Truncate` 重置 IDENTITY；`ExecuteReader` 用 `CloseConnection`→reader 须 Dispose。
 - `DbUtil` 无 connectionString 重载读 static `DbUtil.ConnectionString`/`CurrentDbType` → 测试用 `_fixture.UseStaticConnection()` 包裹还原。net48 `AggregateDecimal` `#if NET48 Skip`。
+- **2026-12-25 兼容开关（默认均 false 保持旧行为，用户拍板方案 B）**：`DbUtil.EnableSqlServerOffsetFetch=false`（默认全版本 SQL Server 走 ROW_NUMBER，true 且版本≥11 才走 OFFSET/FETCH，版本探测也随之跳过）；`BaseUtil.UseInvariantCultureForConvertToString=false`（默认 CurrentCulture，true 走 InvariantCulture）。开关/CurrentCulture 测试一律标 `[Collection(CompatibilitySwitchTestCollection.Name)]`（DisableParallelization=true）。`FieldToArray` 已还原 `dt.Select()` 原实现（遍历 Rows/DefaultView 均会改变有主键或 Sort 时的顺序）。`DbHelper.Dispose` 不会提前释放 `OwnedDataReader` 的活命令（`_readerOwnedCommand` 跟踪）。待用户在 SQL Server 2012 真机验证。
 
 ## 七、用户约定
 - 禁自动 commit/push/tag：改动本机完成，汇报等确认；Git 命令只给文本。发版/提交拆独立 commit。
