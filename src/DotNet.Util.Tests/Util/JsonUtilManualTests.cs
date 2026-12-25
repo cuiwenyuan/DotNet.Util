@@ -202,6 +202,24 @@ namespace DotNet.Util.Tests.Util
         }
 
         [Fact]
+        public void JsonToDataTable_EmptyArrayOrInvalidJson_ReturnsNull()
+        {
+            Assert.Null(JsonUtil.JsonToDataTable("{\"t\":[]}"));
+            Assert.Null(JsonUtil.JsonToDataTable("[1,2,3]"));
+            Assert.Null(JsonUtil.JsonToDataTable("{broken json"));
+        }
+
+        [Theory]
+        [InlineData("[a:{é':{:'éa1]null \" [")]
+        [InlineData("[\\{1\\[{ :{]")]
+        [InlineData("[[1{]:{1\"anull,[:]")]
+        public void JsonSplit_UnterminatedNestedValue_DoesNotHang(string malformed)
+        {
+            var task = System.Threading.Tasks.Task.Run(() => JsonUtil.SplitArray(malformed));
+            Assert.True(task.Wait(System.TimeSpan.FromSeconds(5)), "JsonSplit.Split 在畸形 JSON 上发生死循环");
+        }
+
+        [Fact]
         public void JsonToDataTable_KeepsCommaInsideValue()
         {
             var dt = JsonUtil.JsonToDataTable("{\"t\":[{\"name\":\"a,b\"}]}");

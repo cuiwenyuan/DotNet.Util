@@ -231,6 +231,37 @@ namespace DotNet.Util
         /// 版本未知、2008/2008 R2，或非 SQL Server 时返回 false，分页继续用 ROW_NUMBER。
         /// 不调用 Open(string)，避免事务中或已有连接被拆掉。
         /// </summary>
+        /// <summary>
+        /// 生成 SQL Server OFFSET/FETCH 的外层表来源，保证派生表一定带别名 T。
+        /// 实测 SQL Server 中 FROM (SELECT ...) 不带别名会报 Incorrect syntax near 'ORDER'，
+        /// 而 ((SELECT ...) T) T 双层带别名括号会报 Incorrect syntax near ')'，因此已带括号时只补尾部别名、不再外包括号。
+        /// </summary>
+        internal static string GetOffsetFetchSource(string sql)
+        {
+            if (string.IsNullOrWhiteSpace(sql))
+            {
+                return sql;
+            }
+
+            var trimmed = sql.Trim();
+            if (trimmed.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
+            {
+                return "(" + trimmed + ") T";
+            }
+
+            if (trimmed.StartsWith("(", StringComparison.Ordinal))
+            {
+                var lastCloseParen = trimmed.LastIndexOf(')');
+                // 最后一个右括号后没有内容，说明外层括号后还没写别名
+                if (lastCloseParen == trimmed.Length - 1)
+                {
+                    return trimmed + " T";
+                }
+            }
+
+            return trimmed;
+        }
+
         public static bool SupportsSqlServerOffsetFetch(IDbHelper dbHelper)
         {
             if (dbHelper == null || dbHelper.CurrentDbType != CurrentDbType.SqlServer)

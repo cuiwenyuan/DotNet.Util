@@ -412,7 +412,7 @@ namespace DotNet.Business
         }
 
         /// <summary>
-        /// 序列名会直接拼进 SQL。只接受字母、数字和下划线，拒绝注释符和语句分隔符。
+        /// 序列名会直接拼进 SQL。接受字母、数字、下划线，以及可选的单层 schema 前缀（如 SCHEMA.SEQ），拒绝注释符和语句分隔符。
         /// </summary>
         private static string RequireSqlIdentifier(string name)
         {
@@ -421,12 +421,26 @@ namespace DotNet.Business
                 throw new ArgumentException("序列名不能为空。", nameof(name));
             }
 
-            for (var i = 0; i < name.Length; i++)
+            var parts = name.Split('.');
+            if (parts.Length > 2)
             {
-                var ch = name[i];
-                if (!(char.IsLetterOrDigit(ch) || ch == '_'))
+                throw new ArgumentException("序列名最多只允许 schema.序列名 两段。", nameof(name));
+            }
+
+            foreach (var part in parts)
+            {
+                if (string.IsNullOrEmpty(part))
                 {
-                    throw new ArgumentException("序列名只能包含字母、数字和下划线。", nameof(name));
+                    throw new ArgumentException("序列名的 schema 段或名称段不能为空。", nameof(name));
+                }
+
+                for (var i = 0; i < part.Length; i++)
+                {
+                    var ch = part[i];
+                    if (!(char.IsLetterOrDigit(ch) || ch == '_'))
+                    {
+                        throw new ArgumentException("序列名只能包含字母、数字和下划线，可选 schema 前缀用点分隔。", nameof(name));
+                    }
                 }
             }
 

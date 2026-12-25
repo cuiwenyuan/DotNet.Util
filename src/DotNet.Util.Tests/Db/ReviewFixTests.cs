@@ -98,6 +98,144 @@ namespace DotNet.Util.Tests.Db
             Assert.Throws<ArgumentException>(() => manager.GetDb2Sequence("NEXTVAL FOR X"));
         }
 
+        [Fact]
+        public void GetDataTableByPage_SqlServer2012_CustomSqlOverload_EmitsDerivedTableAlias()
+        {
+            var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
+
+            // 第 212 行重载内部会经 ToTableName() 把 SELECT 包成无别名 (SELECT ...)
+            helper.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", (IDbDataParameter[])null, "Id", "ASC");
+            Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+
+            // 调用方直接传带括号但没写别名的 (SELECT ...)，且 condition 为空
+            helper.GetDataTableByPage(100, 2, 10, "(SELECT * FROM UserInfo)", null, (IDbDataParameter[])null, "Id", "ASC");
+            Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+
+            // 已带别名 ) U 的子查询不再外包括号，避免 ((...) U) T 语法错误
+            helper.GetDataTableByPage(100, 2, 10, "(SELECT * FROM UserInfo) U", null, (IDbDataParameter[])null, "Id", "ASC");
+            Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) U ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+        }
+
+        private static readonly System.Reflection.MethodInfo ImportDataSetMethod = typeof(DbHelper)
+            .GetMethod("ImportFilledDataSet", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        [Fact]
+        public void ImportFilledDataSet_AppendsRowsWithoutOverwritingExistingRows()
+        {
+            var target = new DataSet();
+            var users = target.Tables.Add("Users");
+            users.Columns.Add("Id", typeof(int));
+            users.Columns.Add("Name", typeof(string));
+            users.PrimaryKey = new[] { users.Columns["Id"] };
+            users.Rows.Add(1, "LocalOld");
+            users.Rows[0].AcceptChanges();
+            users.Rows[0]["Name"] = "LocalEdited";
+
+            // 模拟 Fill 出来的临时集：即便目标表带主键，也不能按 PK=2/1 覆盖本地未提交修改（同 PK=1 也只做追加或报约束冲突，绝不静默覆盖）
+            var staging = new DataSet();
+            var src = staging.Tables.Add("Users");
+            src.Columns.Add("Id", typeof(int));
+            src.Columns.Add("Name", typeof(string));
+            src.Columns.Add("NewCol", typeof(string));
+            var r1 = src.NewRow(); r1["Id"] = 2; r1["Name"] = "FromDb2"; r1["NewCol"] = "extra"; src.Rows.Add(r1);
+            var r2 = src.NewRow(); r2["Id"] = 3; r2["Name"] = "FromDb3"; r2["NewCol"] = "e3"; src.Rows.Add(r2);
+            src.AcceptChanges();
+
+            ImportDataSetMethod.Invoke(null, new object[] { target, staging });
+
+            Assert.Equal(3, users.Rows.Count);
+            Assert.Equal("LocalEdited", users.Rows.Find(1)["Name"]);
+            Assert.Equal(DataRowState.Modified, users.Rows.Find(1).RowState);
+            var appended = users.Rows.Find(2);
+            Assert.NotNull(appended);
+            Assert.Equal("FromDb2", appended["Name"]);
+            Assert.Equal("extra", appended["NewCol"]);
+            Assert.Equal(DataRowState.Unchanged, appended.RowState);
+        }
+
+        [Fact]
+        public void ImportFilledRows_PrimaryKeyCollision_RollsBackPartialImport()
+        {
+            var method = typeof(DbHelper).GetMethod("ImportFilledRows", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var target = new DataTable("Users");
+            target.Columns.Add("Id", typeof(int));
+            target.Columns.Add("Name", typeof(string));
+            target.PrimaryKey = new[] { target.Columns["Id"] };
+            target.Rows.Add(1, "original");
+            target.Rows[0].AcceptChanges();
+
+            var staging = target.Clone();
+            staging.Rows.Add(2, "first-row-ok");
+            staging.Rows.Add(1, "conflicts-with-existing-pk");
+
+            var ex = Assert.Throws<System.Reflection.TargetInvocationException>(() =>
+                method.Invoke(null, new object[] { target, staging }));
+
+            Assert.IsType<ConstraintException>(ex.InnerException);
+            Assert.Single(target.Rows);
+            Assert.Equal("1", target.Rows[0]["Id"].ToString());
+            Assert.Equal("original", target.Rows[0]["Name"]);
+        }
+
+        [Fact]
+        public void ExecuteReader_ReturnsDbDataReader_AndSupportsRepeatedCloseDispose()
+        {
+            var helper = new TestDbHelper();
+            var connection = new TrackingConnection();
+            helper.DbConnection = connection;
+
+            var reader = helper.ExecuteReader("select 1");
+            var dbReader = Assert.IsAssignableFrom<DbDataReader>(reader);
+            Assert.Same(reader, dbReader);
+
+            Assert.True(reader.Read());
+            Assert.Equal(1, reader.GetInt32(0));
+            dbReader.Dispose();
+            reader.Close();
+            dbReader.Dispose();
+
+            Assert.True(reader.IsClosed);
+            Assert.True(connection.Command.Disposed);
+        }
+
+        [Fact]
+        public void SequenceIdentifier_AllowsSchemaPrefix_RejectsBadSegments()
+        {
+            var scalarHelper = new RecordingScalarHelper();
+            var manager = new BaseSequenceManager(scalarHelper, false);
+
+            Assert.Equal("42", manager.GetDb2Sequence("MYSCHEMA.SEQ1"));
+            Assert.Equal("SELECT NEXTVAL FOR MYSCHEMA.SEQ1 FROM sysibm.sysdummy1", scalarHelper.LastSql);
+
+            Assert.Throws<ArgumentException>(() => manager.GetDb2Sequence("A..B"));
+            Assert.Throws<ArgumentException>(() => manager.GetDb2Sequence(".SEQ"));
+            Assert.Throws<ArgumentException>(() => manager.GetDb2Sequence("SEQ."));
+            Assert.Throws<ArgumentException>(() => manager.GetDb2Sequence("A.B.C"));
+            Assert.Throws<ArgumentException>(() => manager.GetDb2Sequence("A-B"));
+        }
+
+        private sealed class CapturingFillHelper : TestDbHelper
+        {
+            public string LastSql { get; private set; }
+
+            public override DataTable Fill(string commandText, IDbDataParameter[] dbParameters, int commandTimeout = 30)
+            {
+                LastSql = commandText;
+                return new DataTable();
+            }
+        }
+
+        private sealed class RecordingScalarHelper : TestDbHelper
+        {
+            public string LastSql { get; private set; }
+
+            public override object ExecuteScalar(string commandText, int commandTimeout = 30)
+            {
+                LastSql = commandText;
+                return "42";
+            }
+        }
+
         private sealed class ThrowingFillHelper : TestDbHelper
         {
             public override DbProviderFactory GetInstance() => ThrowingFillFactory.Instance;

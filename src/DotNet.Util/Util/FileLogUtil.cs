@@ -100,10 +100,16 @@ namespace DotNet.Util
                 Directory.CreateDirectory(logDir);
             }
 
+            // 裸文件名没带扩展名时补齐 extension（如 fileName="App", extension="log" → "App.log"）。
+            var extensionSuffix = string.IsNullOrEmpty(extension) ? string.Empty : "." + extension;
+            var fullFileName = extensionSuffix.Length == 0 || fileName.EndsWith(extensionSuffix, StringComparison.OrdinalIgnoreCase)
+                ? fileName
+                : fileName + extensionSuffix;
+
             var underscore = fileName.LastIndexOf('_');
             // 文件名没有下划线时，不能退化为 *.ext，否则会写进同目录其他日志。
             var fileNamePattern = underscore < 0
-                ? fileName
+                ? fullFileName
                 : fileName.Substring(0, underscore + 1) + "*." + extension;
             var cacheKey = logDir + "|" + fileNamePattern;
 
@@ -119,7 +125,7 @@ namespace DotNet.Util
                     LogPathCache.Remove(cacheKey);
                 }
 
-                var newFilePath = ResolveLogPath(logDir, fileName, extension, fileNamePattern, underscore >= 0);
+                var newFilePath = ResolveLogPath(logDir, fullFileName, extension, fileNamePattern, underscore >= 0);
                 LogPathCache[cacheKey] = newFilePath;
                 return newFilePath;
             }

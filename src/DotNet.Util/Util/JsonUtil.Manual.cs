@@ -311,7 +311,17 @@ namespace DotNet.Util
                 return null;
             }
 
-            var token = JToken.Parse(json);
+            JToken token;
+            try
+            {
+                token = JToken.Parse(json);
+            }
+            catch (JsonException)
+            {
+                // 与原正则实现的容错行为保持一致：非法 JSON 返回 null 而不是把 JsonReaderException 抛给调用方
+                return null;
+            }
+
             JArray rows = null;
             var tableName = string.Empty;
             if (token is JObject root)
@@ -365,7 +375,8 @@ namespace DotNet.Util
                 tb.Rows.Add(dr);
             }
 
-            return tb;
+            // 空数组或非对象元素（未解析出任何列）时返回 null，与旧实现对空数组返回 null 的约定一致
+            return tb.Columns.Count == 0 ? null : tb;
         }
         #endregion
     }

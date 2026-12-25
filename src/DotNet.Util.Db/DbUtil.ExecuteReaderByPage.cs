@@ -125,7 +125,7 @@ namespace DotNet.Util
                 case CurrentDbType.SqlServer:
                     if (SupportsSqlServerOffsetFetch(dbHelper))
                     {
-                        commandText = "SELECT * FROM (" + sql + ") T ORDER BY " + sortExpression + " " + sortDirection
+                        commandText = "SELECT * FROM " + GetOffsetFetchSource(sql) + " ORDER BY " + sortExpression + " " + sortDirection
                                       + " OFFSET " + sqlStart + " ROWS FETCH NEXT " + pageSize + " ROWS ONLY";
                         break;
                     }

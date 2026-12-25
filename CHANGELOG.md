@@ -17,6 +17,31 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   修复了这些版本上 `RemoveByRegex` **静默不删任何缓存**的问题（用户角色缓存、消息队列缓存此前从未被清理）。
   当所有反射路径均失败时，由原实现的静默返回空改为显式抛 `InvalidOperationException`（含程序集版本信息）。
   调用方若依赖"匹配不到就静默跳过"，需留意未来 MemoryCache 内部结构再次变更时会抛出异常。
+- **`BaseUtil.ConvertToString` 固定 `InvariantCulture`**：非 `string` 入参改用 `Convert.ToString(value, CultureInfo.InvariantCulture)`。
+  - `string` 原样返回、`null` 返回 `string.Empty`、`DBNull.Value` 返回 `null` 均不变；数值小数点不再随 `CurrentCulture` 变成逗号。
+  - 日期时间格式化变为固定美式格式：如 `zh-CN` 下 `DateTime` 由 `2026/12/25 14:30:00` 变为 `12/25/2026 14:30:00`。依赖本地化日期字符串格式拼接的场景需改用 `ToString(format, culture)`。
+- **`DbHelper.Open(string connectionString)` 事务保护**：在 `InTransaction == true` 时改为抛 `InvalidOperationException`（原实现会静默 Close + Dispose 事务所在连接，破坏未结束的事务）。请先提交或回滚事务再切换连接串。
+- **`DbHelper.ExecuteReader` 命令生命周期与返回类型调整**：
+  - 返回包装器 `OwnedDataReader`（继承 `DbDataReader`、实现 `IDataReader`），不再直接返回具体 provider 的 reader。方法签名仍是 `IDataReader`，正常调用无感；但外部强转具体类型（如 `(SqlDataReader)...`）会抛 `InvalidCastException`，请统一按 `IDataReader` / `DbDataReader` 使用。
+  - `DbCommand` 生命周期跟随 reader 关闭时释放（修复原先返回前 `using` 提前释放命令的问题）；因此返回前不再清空 `DbCommand.Parameters`，reader 关闭后外部再引用 `DbHelper.DbCommand` 时其命令已释放。
+- **`Fill` 填充方式调整**：`Fill(DataTable)` 与 `Fill(DataSet, ...)` 均先填充临时表/临时 DataSet，成功后按列名追加导入调用方对象（`RowState` 为 `Unchanged`），填充失败返回 `null` 且不污染调用方已有数据。
+  - 导入为追加语义、不按主键合并覆盖已有行；与 `DataAdapter.Fill` 一样，若与已有主键/非空约束冲突会在导入阶段失败并回滚本次导入的行与列。
+  - 目标表预先定义了计算列（`Expression`）时，计算列值由目标表自行计算，不从查询结果写入。
+- **SQL Server 分页策略与参数校验**：
+  - 分页方法在 `CurrentDbType == SqlServer` 且检测到 `ServerVersion` 主版本 ≥ 11（SQL Server 2012+）时使用 `ORDER BY ... OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`；2008/2008 R2 或版本探测失败时保持原 `ROW_NUMBER` 分页。版本号按连接串缓存。
+  - `pageNo` 导致偏移量为负（如 `pageNo <= 0`）或 `pageSize < 0`、分页偏移超出 `long` 时抛 `ArgumentOutOfRangeException`（原先生成非法偏移的 SQL）。
+- **序列名校验与数据库支持范围**：`GetOracleSequence` / `GetOracleStoreCounter` / `GetDb2Sequence` 的序列名仅允许字母、数字、下划线以及可选单层 `schema.` 前缀（如 `SCHEMA.SEQ`），其他字符或三段及以上名称抛 `ArgumentException`（原实现直接拼接 SQL 不过滤）。`Increment` / `Decrement` / `Increment(count)` 新增 PostgreSQL、SQLite 走表序列分支。
+- **JSON 工具实现替换为 `JToken`（`GetJosnValue` / `JsonToDataTable`）与 `JsonSplit` 异常策略**：
+  - `GetJosnValue`：字符串值返回不带引号的原文，嵌套对象/数组返回完整紧凑 JSON，非法 JSON 或键不存在返回空串（原字符串截取方式对嵌套对象可能截断，且对未加引号的非标准键更宽松）。
+  - `JsonToDataTable`：不再篡改值内的中文逗号/冒号或剥离所有引号；列取所有行字段的并集、类型为 `string`；支持根节点为裸 `JArray`。空数组（无有效列）或非法 JSON 返回 `null`（与旧约定一致，不抛 `JsonReaderException`）。
+  - `JsonUtil.Split` / `SplitArray` / `ToXml` 底层 `JsonSplit.Split` 捕获到内部异常时改为记录日志后重新抛出（原静默吞掉异常返回已解析的部分结果）。
+
+### Fixed
+- **SQL Server 2012+ `OFFSET/FETCH` 分页派生表别名错误**：修复 `GetDataTableByPage` 自定义 SQL 重载经 `ToTableName()` 包裹成 `(SELECT ...)` 后未补表别名，导致生成 `SELECT * FROM (SELECT ...) ORDER BY ...` 在 SQL Server 报 `Incorrect syntax near the keyword 'ORDER'` 的问题；同时避免对已带 `) T` 别名的子查询再外包括号造成 `((...) T) T` 语法错误（统一由 `GetOffsetFetchSource` 规范化）。
+- **`Fill(DataSet)` 覆盖已有行与导入非原子问题**：`Fill(DataSet, ...)` 原先用 `dataSet.Merge(stagingSet)`，目标表有主键时会静默用数据库值覆盖已有行；现改为按 Fill 语义的追加导入（`ImportFilledDataSet`），`ImportFilledRows` 在中途异常时回滚已追加的行和列，兑现“失败时调用方对象保持不变”的约定。
+- **`DrDataReader` 跨结果集缓存串数据风险**：列类型不再用 `Type[]` 缓存，改为每次取 provider 实时 `GetFieldType`（不装箱的索引查询），避免结果集切换后拿旧类型调 `GetInt32`/`GetString` 抛 `InvalidCastException`；新增 `DrDataReader.NextResult()`（自动清空序号缓存并切结果集）与 `DrDataReader.ClearCache()`，供跨结果集复用包装器时安全清理序号映射。
+- **`JsonSplit` 畸形 JSON 死循环与对象池泄漏**：修复嵌套子值未闭合导致 `GetValueLength` 返回 0、外层 `i = i + length - 1` 原地不动形成死循环（100% CPU）的问题；`finally` 中池化 `StringBuilder` 现正常归还对象池而非仅置空引用。
+- **`FileLogUtil` 裸文件名漏扩展名**：`FileLogUtil.WriteLog` 传入无下划线且不含扩展名的文件名时，现自动补齐 `extension` 后缀（同时避免旧实现退化成 `*.log` 匹配同目录其他日志文件）。
 
 ## [1.2.2026.918] - 2026-09-18
 

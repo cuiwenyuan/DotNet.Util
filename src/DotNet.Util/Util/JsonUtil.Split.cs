@@ -94,6 +94,11 @@ namespace DotNet.Util
                                 var item = json.Substring(i);
                                 int temp;
                                 var length = GetValueLength(item, false, out temp);
+                                if (length <= 0)
+                                {
+                                    // 嵌套子值未正常闭合时 GetValueLength 返回 0；直接终止解析，避免 i 不前进在同一点死循环
+                                    break;
+                                }
                                 //value = item.Substring(0, length);
                                 value.Length = 0;
                                 value.Append(item.Substring(0, length));
@@ -146,6 +151,7 @@ namespace DotNet.Util
                         key = null;
                         value.Length = 0;
                         value.Capacity = 16;
+                        PoolUtil.StringBuilder.Return(value);
                         value = null;
                     }
                 }
@@ -175,6 +181,16 @@ namespace DotNet.Util
                         else if (cs.ChildrenStart)//正常字符，值状态下。
                         {
                             var length = GetValueLength(json.Substring(i), breakOnErr, out errIndex);//递归子值，返回一个长度。。。
+                            if (length <= 0)
+                            {
+                                // 子值未闭合返回 0：breakOnErr 时记录错误位置让 IsJson 判失败；否则退出当前层并返回 0 交由上层终止，杜绝死循环
+                                if (breakOnErr)
+                                {
+                                    errIndex = i;
+                                    return i + 1;
+                                }
+                                break;
+                            }
                             cs.ChildrenStart = false;
                             cs.ValueStart = 0;
                             //cs.state = 0;

@@ -809,14 +809,14 @@ namespace DotNet.Util
                     {
                         DbConnection.Open();
                     }
-                    // 先填临时 DataSet。失败时调用方传入的 DataSet 保持原样，成功后再合并。
+                    // 先填临时 DataSet。失败时调用方传入的 DataSet 保持原样，成功后按 Fill 的追加语义导入。
                     if (dataSet == null)
                     {
                         throw new ArgumentNullException(nameof(dataSet));
                     }
                     var stagingSet = new DataSet();
                     DbDataAdapter.Fill(stagingSet, tableName);
-                    dataSet.Merge(stagingSet);
+                    ImportFilledDataSet(dataSet, stagingSet);
 
                     SetBackParamValue(dbParameters);
                 }
@@ -870,32 +870,71 @@ namespace DotNet.Util
         }
 
         /// <summary>
-        /// 把已成功填充的临时表导入调用方的表。空表走 Merge 以保留列架构；已有列时按列名追加行，不按主键合并。
+        /// 把已成功填充的临时表导入调用方的表。按列名追加行、不按主键合并覆盖已有行；中途失败时回滚已追加的行和列。
         /// </summary>
         private static void ImportFilledRows(DataTable target, DataTable staging)
         {
-            if (target.Columns.Count == 0 && target.Rows.Count == 0 && target.Constraints.Count == 0)
+            var addedColumns = new List<DataColumn>();
+            var addedRows = new List<DataRow>();
+            try
             {
-                target.Merge(staging);
-                return;
-            }
-
-            foreach (DataColumn column in staging.Columns)
-            {
-                if (!target.Columns.Contains(column.ColumnName))
-                {
-                    target.Columns.Add(column.ColumnName, column.DataType);
-                }
-            }
-
-            foreach (DataRow row in staging.Rows)
-            {
-                var newRow = target.NewRow();
                 foreach (DataColumn column in staging.Columns)
                 {
-                    newRow[column.ColumnName] = row[column];
+                    if (!target.Columns.Contains(column.ColumnName))
+                    {
+                        addedColumns.Add(target.Columns.Add(column.ColumnName, column.DataType));
+                    }
                 }
-                target.Rows.Add(newRow);
+
+                foreach (DataRow row in staging.Rows)
+                {
+                    var newRow = target.NewRow();
+                    foreach (DataColumn column in staging.Columns)
+                    {
+                        // 表达式列（计算列）由目标表自行计算，不能直接赋值
+                        if (column.Expression.Length > 0)
+                        {
+                            continue;
+                        }
+                        newRow[column.ColumnName] = row[column];
+                    }
+                    target.Rows.Add(newRow);
+                    // 与 DataAdapter.Fill 一致，填充进来的行状态为 Unchanged，不干扰调用方已有的 Added/Modified 行
+                    newRow.AcceptChanges();
+                    addedRows.Add(newRow);
+                }
+            }
+            catch
+            {
+                for (var i = addedRows.Count - 1; i >= 0; i--)
+                {
+                    target.Rows.Remove(addedRows[i]);
+                }
+                for (var i = addedColumns.Count - 1; i >= 0; i--)
+                {
+                    target.Columns.Remove(addedColumns[i]);
+                }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// 把临时 DataSet 中的各表按 Fill 语义导入调用方 DataSet：表不存在则建表，存在则追加行，绝不按主键覆盖已有行。
+        /// </summary>
+        private static void ImportFilledDataSet(DataSet target, DataSet staging)
+        {
+            foreach (DataTable sourceTable in staging.Tables)
+            {
+                var targetTable = target.Tables.Contains(sourceTable.TableName)
+                    ? target.Tables[sourceTable.TableName]
+                    : null;
+                if (targetTable == null)
+                {
+                    targetTable = new DataTable(sourceTable.TableName);
+                    target.Tables.Add(targetTable);
+                }
+
+                ImportFilledRows(targetTable, sourceTable);
             }
         }
 

@@ -94,5 +94,33 @@ namespace DotNet.Util.Tests.Util
                 }
             }
         }
+
+        [Fact]
+        public void WriteLog_BareFileNameWithoutUnderscore_AppendsExtension()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), "FileLogUtilTests_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                FileLogUtil.WriteLog(tempDir, "barelog", "bare line", "log");
+
+                var expectedPath = Path.Combine(tempDir, "barelog.log");
+                var deadline = DateTime.Now.AddSeconds(5);
+                while (!File.Exists(expectedPath) && DateTime.Now < deadline)
+                {
+                    Thread.Sleep(50);
+                }
+
+                Assert.True(File.Exists(expectedPath), "裸文件名未生成带 .log 扩展名的日志文件");
+                Assert.Contains("bare line", File.ReadAllText(expectedPath));
+                Assert.False(File.Exists(Path.Combine(tempDir, "barelog")), "不应生成无扩展名日志文件");
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                {
+                    Directory.Delete(tempDir, true);
+                }
+            }
+        }
     }
 }

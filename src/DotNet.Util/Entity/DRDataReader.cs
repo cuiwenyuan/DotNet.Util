@@ -27,11 +27,6 @@ namespace DotNet.Model
         private int _ordinalsFieldCount = -1;
 
         /// <summary>
-        /// 列类型缓存。与序号缓存一起在结果集切换后失效。
-        /// </summary>
-        private Type[] _fieldTypes;
-
-        /// <summary>
         /// 构造函数
         /// </summary>
         /// <param name="dr"></param>
@@ -72,29 +67,35 @@ namespace DotNet.Model
 
                 _ordinals = map;
                 _ordinalsFieldCount = fieldCount;
-                _fieldTypes = null;
                 return map;
             }
         }
 
+        /// <summary>
+        /// 列类型不缓存：直接读 provider 的实时元数据（O(1) 索引查询且不装箱），避免跨结果集切换后拿旧类型去调硬类型 Get 方法抛异常。
+        /// </summary>
         private Type FieldType(int ordinal)
         {
-            var fieldCount = _dr.FieldCount;
-            var types = _fieldTypes;
-            if (types == null || types.Length != fieldCount)
-            {
-                types = new Type[fieldCount];
-                _fieldTypes = types;
-            }
+            return _dr.GetFieldType(ordinal) ?? typeof(object);
+        }
 
-            var type = types[ordinal];
-            if (type == null)
-            {
-                type = _dr.GetFieldType(ordinal) ?? typeof(object);
-                types[ordinal] = type;
-            }
+        /// <summary>
+        /// 清空「字段名 → 列序号」缓存。若直接在外部对底层 IDataReader 调了 NextResult()，复用本包装器前须先调用本方法（或改用 <see cref="NextResult"/>）。
+        /// </summary>
+        public void ClearCache()
+        {
+            _ordinals = null;
+            _ordinalsFieldCount = -1;
+        }
 
-            return type;
+        /// <summary>
+        /// 切换底层读取器的下一个结果集，并同时清空列序号缓存。列数相同的不同结果集也不会串用旧列序号。
+        /// </summary>
+        public bool NextResult()
+        {
+            var result = _dr.NextResult();
+            ClearCache();
+            return result;
         }
         #endregion
 

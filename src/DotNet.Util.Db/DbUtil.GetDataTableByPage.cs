@@ -69,7 +69,7 @@ namespace DotNet.Util
                     // 2008/2008 R2 以及版本未知时用 ROW_NUMBER。2012（主版本 11）起才用 OFFSET/FETCH。
                     if (SupportsSqlServerOffsetFetch(dbHelper))
                     {
-                        commandText = "SELECT * FROM " + sql
+                        commandText = "SELECT * FROM " + GetOffsetFetchSource(sql)
                                       + " ORDER BY " + sortExpression + " " + sortDirection
                                       + " OFFSET " + sqlStart + " ROWS FETCH NEXT " + pageSize + " ROWS ONLY";
                     }
@@ -224,7 +224,7 @@ namespace DotNet.Util
                 case CurrentDbType.SqlServer:
                     if (SupportsSqlServerOffsetFetch(dbHelper))
                     {
-                        commandText = "SELECT * FROM " + sql
+                        commandText = "SELECT * FROM " + GetOffsetFetchSource(sql)
                                       + " ORDER BY " + sortExpression + " " + sortDirection
                                       + " OFFSET " + sqlStart + " ROWS FETCH NEXT " + pageSize + " ROWS ONLY";
                         break;
