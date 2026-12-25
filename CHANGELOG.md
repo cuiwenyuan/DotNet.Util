@@ -44,7 +44,7 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
 - **`DrDataReader` 跨结果集缓存串数据风险**：列类型不再用 `Type[]` 缓存，改为每次取 provider 实时 `GetFieldType`（不装箱的索引查询），避免结果集切换后拿旧类型调 `GetInt32`/`GetString` 抛 `InvalidCastException`；新增 `DrDataReader.NextResult()`（自动清空序号缓存并切结果集）与 `DrDataReader.ClearCache()`，供跨结果集复用包装器时安全清理序号映射。
 - **`JsonSplit` 畸形 JSON 死循环与对象池泄漏**：修复嵌套子值未闭合导致 `GetValueLength` 返回 0、外层 `i = i + length - 1` 原地不动形成死循环（100% CPU）的问题；`finally` 中池化 `StringBuilder` 现正常归还对象池而非仅置空引用。
 - **`FileLogUtil` 裸文件名漏扩展名**：`FileLogUtil.WriteLog` 传入无下划线且不含扩展名的文件名时，现自动补齐 `extension` 后缀（同时避免旧实现退化成 `*.log` 匹配同目录其他日志文件）。
-- **SQL Server `OFFSET/FETCH` 分页 `tableName` 重载别名**：`GetDataTableByPage` / `ExecuteReaderByPage` 的 `tableName` 重载在传入子查询 SQL 时同样经 `GetOffsetFetchSource` 补齐派生表别名（原只修了 `sql` 参数重载）。
+- **SQL Server 分页 `tableName` 重载子查询别名（含默认 `ROW_NUMBER` 分支）**：`GetDataTableByPage` / `ExecuteReaderByPage` 的 `tableName` 重载在传入裸 `SELECT` 或 `(SELECT ...)` 子查询时，`OFFSET/FETCH` 与 `ROW_NUMBER` 两个分支统一经 `GetOffsetFetchSource` 补齐派生表别名 `T`（原 `ROW_NUMBER` 分支在默认模式下直接拼入 `(SELECT ...)`，SQL Server 2012 真机报 `Incorrect syntax near ')'` / `'WHERE'`）。普通表名原样保留。
 - **事务中 `ExecuteReader` 误关连接**：`DbHelper.ExecuteReader` 在事务未结束时改用 `CommandBehavior.Default`（非事务仍为 `CommandBehavior.CloseConnection`），修复关闭 reader 时连带关闭底层连接导致未提交事务被回滚的问题。
 - **Oracle 序列 `schema.` 前缀被 `Cut(30)` 截断**：`GetOracleSequence` / `GetOracleStoreCounter` 的 30 位长度上限改为只截断 `.` 后的序列名本身（`NormalizeOracleSequenceName`），不再因 schema 前缀挤占长度而截坏合法序列名。
 - **`FieldToArray` 数组顺序保持原语义**：保持原 `dt.Select()`（默认视图/主键索引顺序）输出行顺序，不因遍历 `dt.Rows` 物理插入顺序而在有主键/视图排序时改变返回顺序。

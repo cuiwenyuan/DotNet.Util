@@ -330,7 +330,7 @@ namespace DotNet.Util
                 }
                 else
                 {
-                    sb.Append(string.Format("SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY {0}) AS RowIndex, " + selectField + " FROM {1} {2}) AS PageTable WHERE RowIndex <={3} AND RowIndex >{4} ", orderBy, tableName, conditions, sqlEnd, sqlStart));
+                    sb.Append(string.Format("SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY {0}) AS RowIndex, " + selectField + " FROM {1} {2}) AS PageTable WHERE RowIndex <={3} AND RowIndex >{4} ", orderBy, GetOffsetFetchSource(tableName), conditions, sqlEnd, sqlStart));
                 }
             }
             else if (dbHelper.CurrentDbType == CurrentDbType.MySql

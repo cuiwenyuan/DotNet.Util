@@ -228,6 +228,30 @@ namespace DotNet.Util.Tests.Db
             }
         }
 
+        [Fact]
+        public void TableNameSubquery_RowNumberBranch_AlsoEmitsDerivedTableAlias()
+        {
+            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            try
+            {
+                DbUtil.EnableSqlServerOffsetFetch = false; // 默认 ROW_NUMBER 分支
+                var dtHelper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
+                dtHelper.GetDataTableByPage("SELECT Id FROM UserInfo", "Id", 2, 10, "", (IDbDataParameter[])null, "Id ASC");
+                Assert.Equal("SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY Id ASC) AS RowIndex, Id FROM (SELECT Id FROM UserInfo) T ) AS PageTable WHERE RowIndex <=20 AND RowIndex >10 ", dtHelper.LastSql);
+
+                dtHelper.GetDataTableByPage("(SELECT Id FROM UserInfo)", "Id", 1, 10, "Id > 0", (IDbDataParameter[])null, "Id ASC");
+                Assert.Equal("SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY Id ASC) AS RowIndex, Id FROM (SELECT Id FROM UserInfo) T WHERE Id > 0) AS PageTable WHERE RowIndex <=10 AND RowIndex >0 ", dtHelper.LastSql);
+
+                var readerHelper = new CapturingReaderHelper { ServerVersion = "15.0.2000.5" };
+                using var r = readerHelper.ExecuteReaderByPage("(SELECT Id FROM UserInfo)", "Id", 1, 10, "Id > 0", (IDbDataParameter[])null, "Id ASC");
+                Assert.Equal("SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY Id ASC) AS RowIndex, Id FROM (SELECT Id FROM UserInfo) T WHERE Id > 0) AS PageTable WHERE RowIndex <=10 AND RowIndex >0 ", readerHelper.LastSql);
+            }
+            finally
+            {
+                DbUtil.EnableSqlServerOffsetFetch = previous;
+            }
+        }
+
         private static readonly System.Reflection.MethodInfo ImportDataSetMethod = typeof(DbHelper)
             .GetMethod("ImportFilledDataSet", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
