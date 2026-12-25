@@ -28,7 +28,7 @@
 
 ## 三、已知缺陷
 - `Fill`/`DbHelper` catch 内 `LogUtil.WriteException` 走 `FileLogUtil` 异步队列落盘，测试宿主秒退时常来不及写日志文件（看不到失败异常栈）→ 测试私有导入/回滚逻辑直接反射调私有方法拿未吞异常。
-- 🔴 `DbHelper.Fill` 丢返回值静默吞异常：`Fill(DataTable dt,...)` catch 后把**局部** dt 置 null 返回，调用方 dt 不变 → 必须接返回值判空。`DbUtil.LockNoWait.cs` 已修（null→-1）。旧写法 12 处：`SQLBuilder.cs:660`、`DbUtil.Common.cs:356,377`、`DbUtil.Method.cs:162`、`DbUtil.ParentChildrens.cs:70,112,140,238,291`、`BaseExceptionManager.Manual.cs:159`、`BaseManager.PreviousNext.cs:53`。彻底修需改 `Fill` 语义（行为变更，待评估）。
+- `DbHelper.Fill` 吞异常语义未改但调用点已收口（2026-12-25 已修）：`Fill(DataTable dt,...)` catch 后仍只返回 null、不往外抛异常；此前内部 12 处旧写法（`SQLBuilder`、`DbUtil.Common` 2 处 `GetFromProcedure`、`DbUtil.Method` 的 `DbUtil.Fill`、`ParentChildrens` 5 处、`BaseExceptionManager`、`PreviousNext`、`LockNoWait`）**现全部接收 `dt = Fill(dt,...)` 返回值**，失败时向上返回 null 而非误导性空表（`PreviousNext` 加了 null 判空防 `dt.DefaultView` NRE）。`Fill` 本身 catch 语义彻底改抛异常仍属行为变更，未做。
 - 🟡 net48 测试宿主禁用 NewLife.Core `ToDecimal`/`ToDouble`（用例通过后宿主崩，返回值正确；`ToInt`/`Convert.ToDecimal` 正常；net8.0 正常）。升 11.18→11.19.2026.901 仍崩，升级健康（10 TFM+14 项目 0 错误）。`DefaultConvert.ToDecimal` 直调也崩 → 嫌疑 `stackalloc`+`Span<Char>`+Range 切片（net4x 靠 System.Memory 垫片）。注意 `Convert.ToDecimal(DBNull.Value)` 抛，不能裸换。仅供测试宿主，生产/net4x 用户不受影响。
 
 ## 四、CI 发版（publish-nuget.yml）
