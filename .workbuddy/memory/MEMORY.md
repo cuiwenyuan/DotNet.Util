@@ -7,7 +7,8 @@
 - CS0579：勿把 `OutputPath`/`IntermediateOutputPath` 指到工程树内（glob 进 `*.AssemblyAttributes.cs` → 多工程批量爆）。临时目录放工程树外。
 - 沙箱 `C:/` 根写被拒 → 重定向失败致 exit=1 误判；log/输出放工作区内。
 - Edit 工具禁并行改同文件（后写覆盖前写仍 success）→ 同文件多处编辑串行 + grep 复核。
-- **global.json 坑**：仓库根要求 SDK `10.0.400` + `rollForward: latestFeature`，本机只有 10.0.202/8.0.424/11.0.100 → 在仓库根跑 `dotnet build/test` 必报 "A compatible .NET SDK was not found"。**global.json 按当前工作目录向上查找**，故 `cd .workbuddy/tmp_pooltest`（内含 `10.0.202` + `latestMajor` 的 global.json）再用**绝对路径**指定 csproj 即可，**不要改仓库 global.json**。
+- **global.json**：仓库根要求 SDK `10.0.400` + `rollForward: latestFeature`。✅ 本机已装 **10.0.405**（2026-12-17 实测），仓库根可直接 `dotnet build/test`，无需绕行、勿改仓库 global.json。若以后 SDK 被卸载再报 not found，才临时 `cd .workbuddy/tmp_pooltest`（内含 `10.0.202`+`latestMajor`）用绝对路径指定 csproj。
+- **沙箱 git fetch/pull 网络坑（2026-12-25 实测）**：沙箱注入 `HTTP_PROXY/HTTPS_PROXY=127.0.0.1:62725`，访问 `github.com` 常 502 / schannel 中断（api.github.com 却 200）；清空代理直连又超时。**解法：临时走用户本机代理** `git -c http.proxy=http://127.0.0.1:7897 fetch/pull`（Clash 类，监听中，勿改全局 git config）。
 - ✅ `DotNet.Util.Tests` 编译错误已清（2026-12-16）：
   ① 删掉 `Util/BaseUtilTests.cs` 的 `#region GetPermissionScope`（2 个 `[Fact]`）——`BaseUtil.GetPermissionScope` 与 `PermissionOrganizationScope` 全仓都不存在，只剩历史注释。
   ② `Db/FakeDbProvider.cs` 的 4 处 `[AllowNull]` 用 `#if !NETFRAMEWORK` 包起来（含 `using System.Diagnostics.CodeAnalysis;`）。
@@ -20,12 +21,13 @@
 - **2026-12-16 实测基线**：`dotnet test -f net8.0` → **1225 通过 / 111 失败 / 1 跳过 / 共 1337**，约 4~5 s。
   111 个失败**全部**是 IntegrationTests（`DbUtilMethod`/`DbUtilQuery`/`DbUtilWrite`/`DbUtilAdvanced`/`DbHelper`/`SqlServerTestFixture`/`RedisUtil`/`QqwryUtil`），无外部依赖必 FAIL（预期）。
   偶发 112 失败（多 1 个非集成用例）= flaky，**重跑即恢复**；改动只是编译期标注时别误判成回归。
-- `IntegrationTests`（SQL Server/Redis/QQWry）无外部依赖必 FAIL（预期）。SQL Server 集成可用（本机 1433/1434，Windows 集成免密）：`export DUP_TEST_SQLSERVER='Server=127.0.0.1,1433;Database=master;Trusted_Connection=True;TrustServerCertificate=True;'`
+- `IntegrationTests`（SQL Server/Redis/QQWry）无外部依赖必 FAIL（预期）。SQL Server 集成可用（本机 1433 实测为 10.50.6000 = SQL Server 2008 R2，不支持 OFFSET/FETCH；Windows 集成免密）：`export DUP_TEST_SQLSERVER='Server=127.0.0.1,1433;Database=master;Trusted_Connection=True;TrustServerCertificate=True;'`
 - flaky 判据：失败点轮换=并行竞争。`HttpUtilTests`（临时端口，`WebException:(410)Gone`，单跑 8/8）、`CacheUtilTests.RemoveByRegex`（共享静态缓存，单跑 3/3）。
 - net48 勿一次跑整个 Db 命名空间（217 例）→ SIGTERM + stdout 空 + 退出码 1；net48 验证拆 filter（net8.0 无限制）。
 - 切 `Msg.CurrentLanguage` 的断言类标 `[Collection(MsgTestCollection.Name)]`（DisableParallelization=true）。
 
 ## 三、已知缺陷
+- `Fill`/`DbHelper` catch 内 `LogUtil.WriteException` 走 `FileLogUtil` 异步队列落盘，测试宿主秒退时常来不及写日志文件（看不到失败异常栈）→ 测试私有导入/回滚逻辑直接反射调私有方法拿未吞异常。
 - 🔴 `DbHelper.Fill` 丢返回值静默吞异常：`Fill(DataTable dt,...)` catch 后把**局部** dt 置 null 返回，调用方 dt 不变 → 必须接返回值判空。`DbUtil.LockNoWait.cs` 已修（null→-1）。旧写法 12 处：`SQLBuilder.cs:660`、`DbUtil.Common.cs:356,377`、`DbUtil.Method.cs:162`、`DbUtil.ParentChildrens.cs:70,112,140,238,291`、`BaseExceptionManager.Manual.cs:159`、`BaseManager.PreviousNext.cs:53`。彻底修需改 `Fill` 语义（行为变更，待评估）。
 - 🟡 net48 测试宿主禁用 NewLife.Core `ToDecimal`/`ToDouble`（用例通过后宿主崩，返回值正确；`ToInt`/`Convert.ToDecimal` 正常；net8.0 正常）。升 11.18→11.19.2026.901 仍崩，升级健康（10 TFM+14 项目 0 错误）。`DefaultConvert.ToDecimal` 直调也崩 → 嫌疑 `stackalloc`+`Span<Char>`+Range 切片（net4x 靠 System.Memory 垫片）。注意 `Convert.ToDecimal(DBNull.Value)` 抛，不能裸换。仅供测试宿主，生产/net4x 用户不受影响。
 
