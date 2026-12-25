@@ -132,7 +132,9 @@ namespace DotNet.Util
                 }
 
                 // 命令要活到读取器关闭。这里不能 Clear 参数，也不能用 using 提前释放。
-                reader = command.ExecuteReader(CommandBehavior.CloseConnection);
+                // 事务中不能用 CloseConnection：关闭 reader 会连带关掉底层连接导致未提交事务回滚；非事务沿用原自动关连接行为
+                var readerBehavior = _dbTransaction != null ? CommandBehavior.Default : CommandBehavior.CloseConnection;
+                reader = command.ExecuteReader(readerBehavior);
                 stopwatch.Stop();
                 var statisticsText = $"{stopwatch.Elapsed.TotalMilliseconds}ms";
                 WriteSqlLog(commandText, commandType.ToString(), dbParameters, statisticsText);

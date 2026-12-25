@@ -50,9 +50,18 @@ namespace DotNet.Business
             names[0] = BaseUtil.FieldCreateUserId;
             values[0] = UserInfo.Id;
             var dt = new DataTable(CurrentTableName);
-            DbHelper.Fill(dt, sb.Return(), DbHelper.MakeParameters(names, values));
-            _nextId = GetNextId(dt, id);
-            _previousId = GetPreviousId(dt, id);
+            dt = DbHelper.Fill(dt, sb.Return(), DbHelper.MakeParameters(names, values));
+            if (dt != null)
+            {
+                _nextId = GetNextId(dt, id);
+                _previousId = GetPreviousId(dt, id);
+            }
+            else
+            {
+                // Fill 失败返回 null 时不继续遍历 dt.DefaultView，避免 NRE
+                _nextId = string.Empty;
+                _previousId = string.Empty;
+            }
             return dt;
         }
         #endregion

@@ -68,7 +68,7 @@ namespace DotNet.Util
             names[0] = fieldCode;
             values[0] = code;
             var dt = new DataTable(tableName);
-            dbHelper.Fill(dt, sb.Return(), dbHelper.MakeParameters(names, values), commandTimeout: commandTimeout);
+            dt = dbHelper.Fill(dt, sb.Return(), dbHelper.MakeParameters(names, values), commandTimeout: commandTimeout);
             return dt;
         }
         #endregion
@@ -111,7 +111,7 @@ namespace DotNet.Util
                 names[0] = fieldId;
                 var values = new Object[1];
                 values[0] = id;
-                dbHelper.Fill(dt, sb.Return(), dbHelper.MakeParameters(names, values), commandTimeout: commandTimeout);
+                dt = dbHelper.Fill(dt, sb.Return(), dbHelper.MakeParameters(names, values), commandTimeout: commandTimeout);
             }
             else if (dbHelper.CurrentDbType == CurrentDbType.SqlServer)
             {
@@ -139,7 +139,7 @@ namespace DotNet.Util
                              + "SELECT * "
                              + " FROM Tree ");
                 }
-                dbHelper.Fill(dt, sb.Return(), commandTimeout: commandTimeout);
+                dt = dbHelper.Fill(dt, sb.Return(), commandTimeout: commandTimeout);
             }
             return dt;
         }
@@ -239,7 +239,7 @@ namespace DotNet.Util
                 sb.Append(" ORDER BY " + order);
             }
             var dt = new DataTable(tableName);
-            dbHelper.Fill(dt, sb.Return(), commandTimeout: commandTimeout);
+            dt = dbHelper.Fill(dt, sb.Return(), commandTimeout: commandTimeout);
             return dt;
         }
         #endregion
@@ -293,7 +293,7 @@ namespace DotNet.Util
             values[1] = code;
             values[2] = code;
             var dt = new DataTable("DotNet");
-            dbHelper.Fill(dt, sb.Return(), dbHelper.MakeParameters(names, values), commandTimeout: commandTimeout);
+            dt = dbHelper.Fill(dt, sb.Return(), dbHelper.MakeParameters(names, values), commandTimeout: commandTimeout);
             return dt;
         }
         #endregion

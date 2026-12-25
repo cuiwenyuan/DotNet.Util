@@ -378,9 +378,8 @@ namespace DotNet.Business
         /// <returns></returns>
         public string GetOracleSequence(string sequenceName)
         {
-            // 当前是自增量，并且是Oracle数据库
-            // Oracle的最大Sequence长度为30位
-            sequenceName = RequireSqlIdentifier(sequenceName.ToUpper().Cut(30));
+            // 当前是自增量，并且是Oracle数据库；30 位上限只截断序列名本身，不含 schema 前缀
+            sequenceName = NormalizeOracleSequenceName(sequenceName);
             DbHelper.SequenceExists(sequenceName);
             return DbHelper.ExecuteScalar("SELECT " + sequenceName + ".NEXTVAL FROM DUAL ")?.ToString();
         }
@@ -392,9 +391,8 @@ namespace DotNet.Business
         /// <returns></returns>
         public string GetOracleStoreCounter(string sequenceName)
         {
-            // 当前是自增量，并且是Oracle数据库
-            // Oracle的最大Sequence长度为30位
-            sequenceName = RequireSqlIdentifier(sequenceName.ToUpper().Cut(30));
+            // 当前是自增量，并且是Oracle数据库；30 位上限只截断序列名本身，不含 schema 前缀
+            sequenceName = NormalizeOracleSequenceName(sequenceName);
             DbHelper.SequenceExists(sequenceName);
             return DbHelper.ExecuteScalar("SELECT " + sequenceName + ".CURRVAL FROM DUAL ")?.ToString();
         }
@@ -409,6 +407,19 @@ namespace DotNet.Business
             // 当前是自增量，并且是DB2数据库。名称会拼进 SQL，只允许标识符字符。
             sequenceName = RequireSqlIdentifier(sequenceName.ToUpper());
             return DbHelper.ExecuteScalar("SELECT NEXTVAL FOR " + sequenceName + " FROM sysibm.sysdummy1").ToString();
+        }
+
+        /// <summary>
+        /// Oracle 序列名规范化：转大写并校验字符，30 位长度截断只作用于序列名本身（不截断 schema. 前缀）。
+        /// </summary>
+        private static string NormalizeOracleSequenceName(string sequenceName)
+        {
+            var upperName = (sequenceName ?? string.Empty).ToUpper();
+            var dot = upperName.LastIndexOf('.');
+            var normalized = dot >= 0
+                ? upperName.Substring(0, dot + 1) + upperName.Substring(dot + 1).Cut(30)
+                : upperName.Cut(30);
+            return RequireSqlIdentifier(normalized);
         }
 
         /// <summary>

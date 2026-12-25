@@ -731,7 +731,8 @@ namespace DotNet.Util
             {
                 dbParameters.Add(_dbHelper.MakeParameter(parameter.Key, parameter.Value));
             }
-            _dbHelper.Fill(dt, CommandText, dbParameters.ToArray(), commandTimeout: commandTimeout);
+            // 接收返回值：Fill 失败返回 null 时透传 null，不再返回空表掩盖异常
+            dt = _dbHelper.Fill(dt, CommandText, dbParameters.ToArray(), commandTimeout: commandTimeout);
             // 清除查询参数
             DbParameters.Clear();
             return dt;

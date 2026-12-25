@@ -99,6 +99,77 @@ namespace DotNet.Util.Tests.Db
         }
 
         [Fact]
+        public void GetDataTableByPage_SqlServer2012_TableNameOverload_EmitsAliasForSubquery()
+        {
+            var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
+
+            helper.GetDataTableByPage("SELECT * FROM UserInfo", "Id", 2, 10, "Id > 0", null, "Id ASC");
+            Assert.Equal("SELECT Id FROM (SELECT * FROM UserInfo) T WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+
+            helper.GetDataTableByPage("UserInfo", "Id", 2, 10, "Id > 0", null, "Id ASC");
+            Assert.Equal("SELECT Id FROM UserInfo WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+        }
+
+        [Fact]
+        public void ExecuteReaderByPage_SqlServer2012_TableNameOverload_EmitsAliasForSubquery()
+        {
+            var helper = new CapturingReaderHelper { ServerVersion = "15.0.2000.5" };
+
+            using var reader = helper.ExecuteReaderByPage("SELECT * FROM UserInfo", "*", 2, 10, "Id > 0", (IDbDataParameter[])null, "Id ASC");
+            Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+        }
+
+        [Fact]
+        public void FillCallers_ReturnNullWhenFillFails_InsteadOfEmptyTable()
+        {
+            var helper = new NullFillHelper();
+
+            Assert.Null(helper.GetFromProcedure("P_TEST", "Users"));
+            Assert.Null(helper.GetFromProcedure("P_TEST", "Users", "1"));
+            Assert.Null(helper.GetChildrensByCode("Users", "Code", "01", null));
+            Assert.Null(helper.GetChildrens("Users", "Id", "1", "ParentId"));
+        }
+
+        [Fact]
+        public void OracleSequenceSchemaPrefix_NotTruncatedBy30CharLimit()
+        {
+            var method = typeof(BaseSequenceManager).GetMethod("NormalizeOracleSequenceName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+            // schema 11 字符 + 点 = 12 字符，序列名本身 24 字符（总长 36），旧的整串 Cut(30) 会截掉序列名末尾 6 个字符
+            var qualified = "MYSCHEMA01.SEQ_ABCDEFGHIJKLMNOP1234";
+            Assert.Equal(qualified, method.Invoke(null, new object[] { qualified.ToLowerInvariant() }));
+
+            // 无 schema 前缀的长名称仍按原 Oracle 30 位上限截断
+            var longBare = new string('A', 35);
+            Assert.Equal(new string('A', 30), method.Invoke(null, new object[] { longBare }));
+        }
+
+        [Fact]
+        public void ExecuteReader_InTransaction_UsesDefaultBehaviorAndKeepsConnectionOpen()
+        {
+            var connection = new BehaviorRecordingConnection();
+            var helper = new TestDbHelper { DbConnection = connection };
+
+            // 非事务：保持原有 CloseConnection 行为
+            using (var r1 = helper.ExecuteReader("select 1"))
+            {
+                Assert.Equal(CommandBehavior.CloseConnection, connection.LastRecordedBehavior);
+            }
+
+            // 事务中：改用 Default，关闭 reader 不关闭底层连接，不影响未结束事务
+            helper.BeginTransaction();
+            using (var r2 = helper.ExecuteReader("select 1"))
+            {
+                Assert.Equal(CommandBehavior.Default, connection.LastRecordedBehavior);
+            }
+
+            Assert.Equal(ConnectionState.Open, connection.State);
+            Assert.True(helper.InTransaction);
+            helper.CommitTransaction();
+            Assert.False(helper.InTransaction);
+        }
+
+        [Fact]
         public void GetDataTableByPage_SqlServer2012_CustomSqlOverload_EmitsDerivedTableAlias()
         {
             var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
@@ -214,9 +285,90 @@ namespace DotNet.Util.Tests.Db
             Assert.Throws<ArgumentException>(() => manager.GetDb2Sequence("A-B"));
         }
 
+        private sealed class CapturingReaderHelper : TestDbHelper
+        {
+            public string LastSql { get; private set; }
+
+            public override IDataReader ExecuteReader(string commandText, int commandTimeout = 30)
+            {
+                LastSql = commandText;
+                return new DataTable().CreateDataReader();
+            }
+
+            public override IDataReader ExecuteReader(string commandText, IDbDataParameter[] dbParameters, int commandTimeout = 30)
+            {
+                LastSql = commandText;
+                return new DataTable().CreateDataReader();
+            }
+        }
+
+        private sealed class NullFillHelper : TestDbHelper
+        {
+            public override DataTable Fill(DataTable dt, string commandText, IDbDataParameter[] dbParameters, CommandType commandType, int commandTimeout = 30) => null;
+
+            public override IDbDataParameter[] MakeParameters(string[] targetFileds, object[] targetValues) => Array.Empty<IDbDataParameter>();
+        }
+
+        private sealed class BehaviorRecordingConnection : FakeDbConnection
+        {
+            public CommandBehavior LastRecordedBehavior { get; set; }
+
+            protected override DbCommand CreateDbCommand() => new BehaviorRecordingCommand(this, this);
+
+            protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) => new StubDbTransaction(this);
+        }
+
+        private sealed class BehaviorRecordingCommand : FakeDbCommand
+        {
+            private readonly BehaviorRecordingConnection _owner;
+
+            public BehaviorRecordingCommand(DbConnection connection, BehaviorRecordingConnection owner) : base(connection)
+            {
+                _owner = owner;
+            }
+
+            protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
+            {
+                _owner.LastRecordedBehavior = behavior;
+                return new DataTable().CreateDataReader();
+            }
+        }
+
+        private sealed class StubDbTransaction : DbTransaction
+        {
+            private readonly DbConnection _connection;
+
+            public StubDbTransaction(DbConnection connection)
+            {
+                _connection = connection;
+            }
+
+            public override IsolationLevel IsolationLevel => IsolationLevel.ReadCommitted;
+
+            protected override DbConnection DbConnection => _connection;
+
+            public override void Commit()
+            {
+            }
+
+            public override void Rollback()
+            {
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+            }
+        }
+
         private sealed class CapturingFillHelper : TestDbHelper
         {
             public string LastSql { get; private set; }
+
+            public override DataTable Fill(string commandText, int commandTimeout = 30)
+            {
+                LastSql = commandText;
+                return new DataTable();
+            }
 
             public override DataTable Fill(string commandText, IDbDataParameter[] dbParameters, int commandTimeout = 30)
             {

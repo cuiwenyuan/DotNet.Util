@@ -156,7 +156,7 @@ namespace DotNet.Business
 
             var dt = new DataTable(BaseExceptionEntity.CurrentTableName);
             sb.Replace(" 1 = 1 AND ", " ");
-            DbHelper.Fill(dt, sb.Return(), dbParameters.Count > 0 ? dbParameters.ToArray() : null);
+            dt = DbHelper.Fill(dt, sb.Return(), dbParameters.Count > 0 ? dbParameters.ToArray() : null);
             return dt;
         }
         #endregion

@@ -326,7 +326,7 @@ namespace DotNet.Util
             {
                 if (SupportsSqlServerOffsetFetch(dbHelper))
                 {
-                    sb.Append(string.Format("SELECT {0} FROM {1} {2} ORDER BY {3} OFFSET {4} ROWS FETCH NEXT {5} ROWS ONLY", selectField, tableName, conditions, orderBy, sqlStart, pageSize));
+                    sb.Append(string.Format("SELECT {0} FROM {1} {2} ORDER BY {3} OFFSET {4} ROWS FETCH NEXT {5} ROWS ONLY", selectField, GetOffsetFetchSource(tableName), conditions, orderBy, sqlStart, pageSize));
                 }
                 else
                 {

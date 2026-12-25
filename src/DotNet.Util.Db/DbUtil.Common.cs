@@ -632,7 +632,7 @@ namespace DotNet.Util
         public static DataTable GetFromProcedure(this IDbHelper dbHelper, string procedureName, string tableName, int commandTimeout = 30)
         {
             var dt = new DataTable(tableName);
-            dbHelper.Fill(dt, procedureName, (IDbDataParameter[])null, CommandType.StoredProcedure, commandTimeout: commandTimeout);
+            dt = dbHelper.Fill(dt, procedureName, (IDbDataParameter[])null, CommandType.StoredProcedure, commandTimeout: commandTimeout);
             return dt;
         }
         #endregion
@@ -654,7 +654,7 @@ namespace DotNet.Util
             names[0] = BaseUtil.FieldId;
             values[0] = id;
             var dt = new DataTable(tableName);
-            dbHelper.Fill(dt, procedureName, dbHelper.MakeParameters(names, values), CommandType.StoredProcedure, commandTimeout: commandTimeout);
+            dt = dbHelper.Fill(dt, procedureName, dbHelper.MakeParameters(names, values), CommandType.StoredProcedure, commandTimeout: commandTimeout);
             return dt;
         }
         #endregion

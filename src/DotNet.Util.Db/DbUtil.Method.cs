@@ -167,7 +167,8 @@ namespace DotNet.Util
         {
             var dt = new DataTable("DotNet");
             var dbHelper = DbHelperFactory.Create(CurrentDbType, connectionString);
-            dbHelper.Fill(dt, commandText, dbParameters, commandType, commandTimeout: commandTimeout);
+            // 接收返回值：Fill 内部失败返回 null，不能忽略返回值继续返回空表掩盖错误
+            dt = dbHelper.Fill(dt, commandText, dbParameters, commandType, commandTimeout: commandTimeout);
             dbHelper.Close();
             return dt;
         }

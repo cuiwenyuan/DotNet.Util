@@ -35,6 +35,8 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - `GetJosnValue`：字符串值返回不带引号的原文，嵌套对象/数组返回完整紧凑 JSON，非法 JSON 或键不存在返回空串（原字符串截取方式对嵌套对象可能截断，且对未加引号的非标准键更宽松）。
   - `JsonToDataTable`：不再篡改值内的中文逗号/冒号或剥离所有引号；列取所有行字段的并集、类型为 `string`；支持根节点为裸 `JArray`。空数组（无有效列）或非法 JSON 返回 `null`（与旧约定一致，不抛 `JsonReaderException`）。
   - `JsonUtil.Split` / `SplitArray` / `ToXml` 底层 `JsonSplit.Split` 捕获到内部异常时改为记录日志后重新抛出（原静默吞掉异常返回已解析的部分结果）。
+- **`Fill` 失败返回值透传**：原忽略 `Fill(DataTable)` 返回值的 11 处内部调用点（`DbUtil.Fill(connectionString, ...)`、`GetFromProcedure` 两个重载、`SQLBuilder`、父子节点查询系列 5 处、`BaseExceptionManager`、`GetPreviousNextId`）现统一接收 `Fill` 返回值。查询/存储过程/导入失败时这些 API 返回 `null`（`GetPreviousNextId` 同时将上下条主键置为 `string.Empty`），不再返回误导性的空表掩盖数据库错误。
+- **`Fill` 失败返回值透传**：原忽略 `Fill(DataTable)` 返回值的 11 处内部调用点（`DbUtil.Fill(connectionString, ...)`、`GetFromProcedure` 两个重载、`SQLBuilder`、`GetParents`/`GetChildrens`/`ParentChildrens` 系列 5 处、`BaseExceptionManager`、`GetPreviousNextId`）现统一接收 `Fill` 返回值。查询/存储过程/导入失败时这些 API 返回 `null`（`GetPreviousNextId` 同时清空上下条主键缓存为 `string.Empty`），不再返回误导性的空表。
 
 ### Fixed
 - **SQL Server 2012+ `OFFSET/FETCH` 分页派生表别名错误**：修复 `GetDataTableByPage` 自定义 SQL 重载经 `ToTableName()` 包裹成 `(SELECT ...)` 后未补表别名，导致生成 `SELECT * FROM (SELECT ...) ORDER BY ...` 在 SQL Server 报 `Incorrect syntax near the keyword 'ORDER'` 的问题；同时避免对已带 `) T` 别名的子查询再外包括号造成 `((...) T) T` 语法错误（统一由 `GetOffsetFetchSource` 规范化）。
@@ -42,6 +44,9 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
 - **`DrDataReader` 跨结果集缓存串数据风险**：列类型不再用 `Type[]` 缓存，改为每次取 provider 实时 `GetFieldType`（不装箱的索引查询），避免结果集切换后拿旧类型调 `GetInt32`/`GetString` 抛 `InvalidCastException`；新增 `DrDataReader.NextResult()`（自动清空序号缓存并切结果集）与 `DrDataReader.ClearCache()`，供跨结果集复用包装器时安全清理序号映射。
 - **`JsonSplit` 畸形 JSON 死循环与对象池泄漏**：修复嵌套子值未闭合导致 `GetValueLength` 返回 0、外层 `i = i + length - 1` 原地不动形成死循环（100% CPU）的问题；`finally` 中池化 `StringBuilder` 现正常归还对象池而非仅置空引用。
 - **`FileLogUtil` 裸文件名漏扩展名**：`FileLogUtil.WriteLog` 传入无下划线且不含扩展名的文件名时，现自动补齐 `extension` 后缀（同时避免旧实现退化成 `*.log` 匹配同目录其他日志文件）。
+- **SQL Server `OFFSET/FETCH` 分页 `tableName` 重载别名**：`GetDataTableByPage` / `ExecuteReaderByPage` 的 `tableName` 重载在传入子查询 SQL 时同样经 `GetOffsetFetchSource` 补齐派生表别名（原只修了 `sql` 参数重载）。
+- **事务中 `ExecuteReader` 误关连接**：`DbHelper.ExecuteReader` 在事务未结束时改用 `CommandBehavior.Default`（非事务仍为 `CommandBehavior.CloseConnection`），修复关闭 reader 时连带关闭底层连接导致未提交事务被回滚的问题。
+- **Oracle 序列 `schema.` 前缀被 `Cut(30)` 截断**：`GetOracleSequence` / `GetOracleStoreCounter` 的 30 位长度上限改为只截断 `.` 后的序列名本身（`NormalizeOracleSequenceName`），不再因 schema 前缀挤占长度而截坏合法序列名。
 
 ## [1.2.2026.918] - 2026-09-18
 
