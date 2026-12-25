@@ -17,26 +17,26 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   修复了这些版本上 `RemoveByRegex` **静默不删任何缓存**的问题（用户角色缓存、消息队列缓存此前从未被清理）。
   当所有反射路径均失败时，由原实现的静默返回空改为显式抛 `InvalidOperationException`（含程序集版本信息）。
   调用方若依赖"匹配不到就静默跳过"，需留意未来 MemoryCache 内部结构再次变更时会抛出异常。
-- **`BaseUtil.ConvertToString` 固定 `InvariantCulture`**：非 `string` 入参改用 `Convert.ToString(value, CultureInfo.InvariantCulture)`。
-  - `string` 原样返回、`null` 返回 `string.Empty`、`DBNull.Value` 返回 `null` 均不变；数值小数点不再随 `CurrentCulture` 变成逗号。
-  - 日期时间格式化变为固定美式格式：如 `zh-CN` 下 `DateTime` 由 `2026/12/25 14:30:00` 变为 `12/25/2026 14:30:00`。依赖本地化日期字符串格式拼接的场景需改用 `ToString(format, culture)`。
+- **`BaseUtil.ConvertToString` 区域性格式开关（默认保持原行为）**：默认仍走 `Convert.ToString(value)`（跟随 `CurrentCulture`），升级后日期/小数格式完全不变。
+  - 显式设置 `BaseUtil.UseInvariantCultureForConvertToString = true` 后，非 `string` 入参改用 `Convert.ToString(value, CultureInfo.InvariantCulture)`：数值小数点固定 `.`，日期变为固定美式格式（如 `zh-CN` 下 `DateTime` 输出 `12/25/2026 14:30:00` 而非 `2026/12/25 14:30:00`），适合跨系统日志/协议拼接场景。
+  - `string` 原样返回、`null` 返回 `string.Empty`、`DBNull.Value` 返回 `null` 在两种模式下均不变。
 - **`DbHelper.Open(string connectionString)` 事务保护**：在 `InTransaction == true` 时改为抛 `InvalidOperationException`（原实现会静默 Close + Dispose 事务所在连接，破坏未结束的事务）。请先提交或回滚事务再切换连接串。
 - **`DbHelper.ExecuteReader` 命令生命周期与返回类型调整**：
   - 返回包装器 `OwnedDataReader`（继承 `DbDataReader`、实现 `IDataReader`），不再直接返回具体 provider 的 reader。方法签名仍是 `IDataReader`，正常调用无感；但外部强转具体类型（如 `(SqlDataReader)...`）会抛 `InvalidCastException`，请统一按 `IDataReader` / `DbDataReader` 使用。
-  - `DbCommand` 生命周期跟随 reader 关闭时释放（修复原先返回前 `using` 提前释放命令的问题）；因此返回前不再清空 `DbCommand.Parameters`，reader 关闭后外部再引用 `DbHelper.DbCommand` 时其命令已释放。
+  - `DbCommand` 生命周期跟随 reader 关闭时释放（修复原先返回前 `using` 提前释放命令的问题）；因此返回前不再清空 `DbCommand.Parameters`。reader 关闭后命令被释放并同步清掉 `DbHelper` 内部的 `DbCommand` 引用；在 reader 未关闭前调用 `DbHelper.Close()` / `Dispose()` 也不会提前释放仍由 reader 持有的活命令（连接本身的关闭行为不变）。
 - **`Fill` 填充方式调整**：`Fill(DataTable)` 与 `Fill(DataSet, ...)` 均先填充临时表/临时 DataSet，成功后按列名追加导入调用方对象（`RowState` 为 `Unchanged`），填充失败返回 `null` 且不污染调用方已有数据。
   - 导入为追加语义、不按主键合并覆盖已有行；与 `DataAdapter.Fill` 一样，若与已有主键/非空约束冲突会在导入阶段失败并回滚本次导入的行与列。
   - 目标表预先定义了计算列（`Expression`）时，计算列值由目标表自行计算，不从查询结果写入。
-- **SQL Server 分页策略与参数校验**：
-  - 分页方法在 `CurrentDbType == SqlServer` 且检测到 `ServerVersion` 主版本 ≥ 11（SQL Server 2012+）时使用 `ORDER BY ... OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`；2008/2008 R2 或版本探测失败时保持原 `ROW_NUMBER` 分页。版本号按连接串缓存。
-  - `pageNo` 导致偏移量为负（如 `pageNo <= 0`）或 `pageSize < 0`、分页偏移超出 `long` 时抛 `ArgumentOutOfRangeException`（原先生成非法偏移的 SQL）。
+- **SQL Server 分页策略开关与参数校验**：
+  - 分页方法默认**继续使用原有 `ROW_NUMBER` 分页**（`DbUtil.EnableSqlServerOffsetFetch` 默认 `false`），升级后所有 SQL Server 版本的分页 SQL 文本与执行计划缓存均不变，也不会额外做版本探测。
+  - 显式设置 `DbUtil.EnableSqlServerOffsetFetch = true` 后，`CurrentDbType == SqlServer` 且检测到 `ServerVersion` 主版本 ≥ 11（SQL Server 2012+）时使用 `ORDER BY ... OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`；2008/2008 R2 或版本探测失败时仍回退 `ROW_NUMBER`（版本号按连接串缓存）。
+  - 两种模式下 `pageNo` 导致偏移量为负（如 `pageNo <= 0`）或 `pageSize < 0`、分页偏移超出 `long` 时均抛 `ArgumentOutOfRangeException`（原先生成非法偏移的 SQL）。
 - **序列名校验与数据库支持范围**：`GetOracleSequence` / `GetOracleStoreCounter` / `GetDb2Sequence` 的序列名仅允许字母、数字、下划线以及可选单层 `schema.` 前缀（如 `SCHEMA.SEQ`），其他字符或三段及以上名称抛 `ArgumentException`（原实现直接拼接 SQL 不过滤）。`Increment` / `Decrement` / `Increment(count)` 新增 PostgreSQL、SQLite 走表序列分支。
 - **JSON 工具实现替换为 `JToken`（`GetJosnValue` / `JsonToDataTable`）与 `JsonSplit` 异常策略**：
   - `GetJosnValue`：字符串值返回不带引号的原文，嵌套对象/数组返回完整紧凑 JSON，非法 JSON 或键不存在返回空串（原字符串截取方式对嵌套对象可能截断，且对未加引号的非标准键更宽松）。
   - `JsonToDataTable`：不再篡改值内的中文逗号/冒号或剥离所有引号；列取所有行字段的并集、类型为 `string`；支持根节点为裸 `JArray`。空数组（无有效列）或非法 JSON 返回 `null`（与旧约定一致，不抛 `JsonReaderException`）。
   - `JsonUtil.Split` / `SplitArray` / `ToXml` 底层 `JsonSplit.Split` 捕获到内部异常时改为记录日志后重新抛出（原静默吞掉异常返回已解析的部分结果）。
 - **`Fill` 失败返回值透传**：原忽略 `Fill(DataTable)` 返回值的 11 处内部调用点（`DbUtil.Fill(connectionString, ...)`、`GetFromProcedure` 两个重载、`SQLBuilder`、父子节点查询系列 5 处、`BaseExceptionManager`、`GetPreviousNextId`）现统一接收 `Fill` 返回值。查询/存储过程/导入失败时这些 API 返回 `null`（`GetPreviousNextId` 同时将上下条主键置为 `string.Empty`），不再返回误导性的空表掩盖数据库错误。
-- **`Fill` 失败返回值透传**：原忽略 `Fill(DataTable)` 返回值的 11 处内部调用点（`DbUtil.Fill(connectionString, ...)`、`GetFromProcedure` 两个重载、`SQLBuilder`、`GetParents`/`GetChildrens`/`ParentChildrens` 系列 5 处、`BaseExceptionManager`、`GetPreviousNextId`）现统一接收 `Fill` 返回值。查询/存储过程/导入失败时这些 API 返回 `null`（`GetPreviousNextId` 同时清空上下条主键缓存为 `string.Empty`），不再返回误导性的空表。
 
 ### Fixed
 - **SQL Server 2012+ `OFFSET/FETCH` 分页派生表别名错误**：修复 `GetDataTableByPage` 自定义 SQL 重载经 `ToTableName()` 包裹成 `(SELECT ...)` 后未补表别名，导致生成 `SELECT * FROM (SELECT ...) ORDER BY ...` 在 SQL Server 报 `Incorrect syntax near the keyword 'ORDER'` 的问题；同时避免对已带 `) T` 别名的子查询再外包括号造成 `((...) T) T` 语法错误（统一由 `GetOffsetFetchSource` 规范化）。
@@ -47,6 +47,7 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
 - **SQL Server `OFFSET/FETCH` 分页 `tableName` 重载别名**：`GetDataTableByPage` / `ExecuteReaderByPage` 的 `tableName` 重载在传入子查询 SQL 时同样经 `GetOffsetFetchSource` 补齐派生表别名（原只修了 `sql` 参数重载）。
 - **事务中 `ExecuteReader` 误关连接**：`DbHelper.ExecuteReader` 在事务未结束时改用 `CommandBehavior.Default`（非事务仍为 `CommandBehavior.CloseConnection`），修复关闭 reader 时连带关闭底层连接导致未提交事务被回滚的问题。
 - **Oracle 序列 `schema.` 前缀被 `Cut(30)` 截断**：`GetOracleSequence` / `GetOracleStoreCounter` 的 30 位长度上限改为只截断 `.` 后的序列名本身（`NormalizeOracleSequenceName`），不再因 schema 前缀挤占长度而截坏合法序列名。
+- **`FieldToArray` 数组顺序保持原语义**：保持原 `dt.Select()`（默认视图/主键索引顺序）输出行顺序，不因遍历 `dt.Rows` 物理插入顺序而在有主键/视图排序时改变返回顺序。
 
 ## [1.2.2026.918] - 2026-09-18
 

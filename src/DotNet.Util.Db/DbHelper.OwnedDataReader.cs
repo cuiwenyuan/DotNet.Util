@@ -15,14 +15,16 @@ namespace DotNet.Util
     /// </summary>
     internal sealed class OwnedDataReader : DbDataReader
     {
+        private readonly Action<IDbCommand> _onCommandReleased;
         private IDataReader _inner;
         private IDbCommand _command;
         private bool _closed;
 
-        public OwnedDataReader(IDataReader inner, IDbCommand command)
+        public OwnedDataReader(IDataReader inner, IDbCommand command, Action<IDbCommand> onCommandReleased = null)
         {
             _inner = inner ?? throw new ArgumentNullException(nameof(inner));
             _command = command;
+            _onCommandReleased = onCommandReleased;
         }
 
         public override int Depth => _inner.Depth;
@@ -52,8 +54,10 @@ namespace DotNet.Util
             }
             finally
             {
-                _command?.Dispose();
+                var command = _command;
                 _command = null;
+                command?.Dispose();
+                _onCommandReleased?.Invoke(command);
             }
         }
 

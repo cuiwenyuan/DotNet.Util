@@ -10,6 +10,7 @@ namespace DotNet.Util.Tests.Util
     /// BaseUtil（partial 各文件合并）核心 static 方法测试
     /// 聚焦确定性、可移植、无外部依赖的方法。
     /// </summary>
+    [Collection(DotNet.Util.Tests.CompatibilitySwitchTestCollection.Name)]
     public class BaseUtilTests
     {
         #region GetPaging
@@ -171,17 +172,25 @@ namespace DotNet.Util.Tests.Util
         }
 
         [Fact]
-        public void ConvertToString_UsesInvariantCulture()
+        public void ConvertToString_DefaultsToCurrentCulture_AndSupportsInvariantOptIn()
         {
-            var previous = CultureInfo.CurrentCulture;
+            var previousCulture = CultureInfo.CurrentCulture;
+            var previousSwitch = BaseUtil.UseInvariantCultureForConvertToString;
             try
             {
+                Assert.False(BaseUtil.UseInvariantCultureForConvertToString);
+                BaseUtil.UseInvariantCultureForConvertToString = false;
                 CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                // 默认保持原行为：随 CurrentCulture（de-DE 小数点为逗号）
+                Assert.Equal("1234,56", BaseUtil.ConvertToString(1234.56d));
+
+                BaseUtil.UseInvariantCultureForConvertToString = true;
                 Assert.Equal("1234.56", BaseUtil.ConvertToString(1234.56d));
             }
             finally
             {
-                CultureInfo.CurrentCulture = previous;
+                CultureInfo.CurrentCulture = previousCulture;
+                BaseUtil.UseInvariantCultureForConvertToString = previousSwitch;
             }
         }
 
@@ -304,6 +313,26 @@ namespace DotNet.Util.Tests.Util
             var dt = BuildTable();
             var arr = BaseUtil.FieldToArray(dt, "Id");
             Assert.Equal(new[] { "1", "2", "3" }, arr);
+        }
+
+        [Fact]
+        public void FieldToArray_MatchesSelectOrder_WithPrimaryKeyAndViewSort()
+        {
+            var dt = new DataTable();
+            var idCol = dt.Columns.Add("Id", typeof(int));
+            var codeCol = dt.Columns.Add("Code", typeof(string));
+            dt.PrimaryKey = new[] { idCol };
+
+            dt.Rows.Add(30, "b");
+            dt.Rows.Add(10, "a");
+            dt.Rows.Add(20, "b");
+            dt.Rows.Add(40, DBNull.Value);
+
+            // 调用方改过 DefaultView.Sort 时，dt.Select() 仍走默认主键索引而非 DefaultView.Sort
+            dt.DefaultView.Sort = "Code DESC";
+            var expected = dt.Select().Select(r => r[codeCol].ToString()).Distinct().Where(t => !t.IsNullOrEmpty()).ToArray();
+
+            Assert.Equal(expected, BaseUtil.FieldToArray(dt, "Code"));
         }
 
         [Fact]

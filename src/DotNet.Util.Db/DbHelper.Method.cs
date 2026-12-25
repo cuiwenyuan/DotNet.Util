@@ -143,7 +143,8 @@ namespace DotNet.Util
                     WriteSqlLog(commandText, commandType.ToString(), dbParameters, statisticsText, "Slow.DbHelper.ExecuteReader");
                 }
 
-                var owned = new OwnedDataReader(reader, command);
+                _readerOwnedCommand = command;
+                var owned = new OwnedDataReader(reader, command, OnReaderCommandReleased);
                 reader = null;
                 command = null;
                 return owned;

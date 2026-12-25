@@ -227,10 +227,12 @@ namespace DotNet.Util
         private static readonly ConcurrentDictionary<string, int> SqlServerMajorByConnectionString = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>
-        /// SQL Server 2012（主版本 11）起才有 OFFSET/FETCH。
-        /// 版本未知、2008/2008 R2，或非 SQL Server 时返回 false，分页继续用 ROW_NUMBER。
-        /// 不调用 Open(string)，避免事务中或已有连接被拆掉。
+        /// 是否启用 SQL Server 2012+ 的 OFFSET/FETCH 分页。
+        /// 默认 false：所有 SQL Server 版本的分页继续沿用原 ROW_NUMBER 拼法，升级后 SQL 文本与执行计划缓存不变（也不做版本探测）。
+        /// 显式设为 true 后，仅当数据库为 SQL Server 且主版本 ≥ 11（SQL Server 2012+）时才改用 OFFSET/FETCH；2008/2008 R2、版本未知或非 SQL Server 仍回退 ROW_NUMBER。
         /// </summary>
+        public static bool EnableSqlServerOffsetFetch { get; set; } = false;
+
         /// <summary>
         /// 生成 SQL Server OFFSET/FETCH 的外层表来源，保证派生表一定带别名 T。
         /// 实测 SQL Server 中 FROM (SELECT ...) 不带别名会报 Incorrect syntax near 'ORDER'，
@@ -262,9 +264,14 @@ namespace DotNet.Util
             return trimmed;
         }
 
+        /// <summary>
+        /// SQL Server 2012（主版本 11）起且 <see cref="EnableSqlServerOffsetFetch"/> 为 true 时才使用 OFFSET/FETCH。
+        /// 默认开关关闭、版本未知、2008/2008 R2 或非 SQL Server 时返回 false，分页继续用 ROW_NUMBER。
+        /// 不调用 Open(string)，避免事务中或已有连接被拆掉。
+        /// </summary>
         public static bool SupportsSqlServerOffsetFetch(IDbHelper dbHelper)
         {
-            if (dbHelper == null || dbHelper.CurrentDbType != CurrentDbType.SqlServer)
+            if (!EnableSqlServerOffsetFetch || dbHelper == null || dbHelper.CurrentDbType != CurrentDbType.SqlServer)
             {
                 return false;
             }

@@ -46,6 +46,13 @@ namespace DotNet.Util
         /// </summary>
         /// <param name="targetValue"></param>
         /// <returns></returns>
+        /// <summary>
+        /// ConvertToString 是否使用 InvariantCulture 格式化非 string 入参。
+        /// 默认 false：沿用 CurrentCulture（与原实现 Convert.ToString(targetValue) 完全一致，升级后日期/小数格式不变）；
+        /// 设为 true 后使用 CultureInfo.InvariantCulture（小数点固定 '.'、日期固定 MM/dd/yyyy HH:mm:ss 等）。
+        /// </summary>
+        public static bool UseInvariantCultureForConvertToString { get; set; } = false;
+
         public static string ConvertToString(Object targetValue)
         {
             // 快路径（P-2）：已经是字符串时直接返回，避免 IConvertible 接口派发
@@ -54,7 +61,9 @@ namespace DotNet.Util
             if (targetValue == null) return string.Empty;
             if (targetValue == DBNull.Value) return null;
 
-            return Convert.ToString(targetValue, CultureInfo.InvariantCulture);
+            return UseInvariantCultureForConvertToString
+                ? Convert.ToString(targetValue, CultureInfo.InvariantCulture)
+                : Convert.ToString(targetValue);
         }
         /// <summary>
         /// 转为整型

@@ -8,6 +8,7 @@ using Xunit;
 
 namespace DotNet.Util.Tests.Db
 {
+    [Collection(CompatibilitySwitchTestCollection.Name)]
     public class ReviewFixTests
     {
         [Fact]
@@ -78,15 +79,28 @@ namespace DotNet.Util.Tests.Db
         }
 
         [Fact]
-        public void SqlServerOffsetFetch_RequiresMajorVersion11()
+        public void SqlServerOffsetFetch_RequiresOptInAndMajorVersion11()
         {
-            Assert.False(DbUtil.SupportsSqlServerOffsetFetch(null));
-            Assert.Equal(0, DbUtil.GetSqlServerMajorVersion(null));
-            Assert.Equal(0, DbUtil.GetSqlServerMajorVersion("not-a-version"));
-            Assert.Equal(10, DbUtil.GetSqlServerMajorVersion("10.50.1600.1"));
-            Assert.Equal(11, DbUtil.GetSqlServerMajorVersion("11.0.2100.60"));
-            Assert.False(DbUtil.SupportsSqlServerOffsetFetch(new TestDbHelper { ServerVersion = "10.0.1600.22" }));
-            Assert.True(DbUtil.SupportsSqlServerOffsetFetch(new TestDbHelper { ServerVersion = "11.0.2100.60" }));
+            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            try
+            {
+                Assert.False(DbUtil.EnableSqlServerOffsetFetch);
+                DbUtil.EnableSqlServerOffsetFetch = false;
+                Assert.False(DbUtil.SupportsSqlServerOffsetFetch(new TestDbHelper { ServerVersion = "11.0.2100.60" }));
+
+                DbUtil.EnableSqlServerOffsetFetch = true;
+                Assert.False(DbUtil.SupportsSqlServerOffsetFetch(null));
+                Assert.Equal(0, DbUtil.GetSqlServerMajorVersion(null));
+                Assert.Equal(0, DbUtil.GetSqlServerMajorVersion("not-a-version"));
+                Assert.Equal(10, DbUtil.GetSqlServerMajorVersion("10.50.1600.1"));
+                Assert.Equal(11, DbUtil.GetSqlServerMajorVersion("11.0.2100.60"));
+                Assert.False(DbUtil.SupportsSqlServerOffsetFetch(new TestDbHelper { ServerVersion = "10.0.1600.22" }));
+                Assert.True(DbUtil.SupportsSqlServerOffsetFetch(new TestDbHelper { ServerVersion = "11.0.2100.60" }));
+            }
+            finally
+            {
+                DbUtil.EnableSqlServerOffsetFetch = previous;
+            }
         }
 
         [Fact]
@@ -101,22 +115,40 @@ namespace DotNet.Util.Tests.Db
         [Fact]
         public void GetDataTableByPage_SqlServer2012_TableNameOverload_EmitsAliasForSubquery()
         {
-            var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
+            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            try
+            {
+                DbUtil.EnableSqlServerOffsetFetch = true;
+                var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
 
-            helper.GetDataTableByPage("SELECT * FROM UserInfo", "Id", 2, 10, "Id > 0", null, "Id ASC");
-            Assert.Equal("SELECT Id FROM (SELECT * FROM UserInfo) T WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+                helper.GetDataTableByPage("SELECT * FROM UserInfo", "Id", 2, 10, "Id > 0", null, "Id ASC");
+                Assert.Equal("SELECT Id FROM (SELECT * FROM UserInfo) T WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
 
-            helper.GetDataTableByPage("UserInfo", "Id", 2, 10, "Id > 0", null, "Id ASC");
-            Assert.Equal("SELECT Id FROM UserInfo WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+                helper.GetDataTableByPage("UserInfo", "Id", 2, 10, "Id > 0", null, "Id ASC");
+                Assert.Equal("SELECT Id FROM UserInfo WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+            }
+            finally
+            {
+                DbUtil.EnableSqlServerOffsetFetch = previous;
+            }
         }
 
         [Fact]
         public void ExecuteReaderByPage_SqlServer2012_TableNameOverload_EmitsAliasForSubquery()
         {
-            var helper = new CapturingReaderHelper { ServerVersion = "15.0.2000.5" };
+            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            try
+            {
+                DbUtil.EnableSqlServerOffsetFetch = true;
+                var helper = new CapturingReaderHelper { ServerVersion = "15.0.2000.5" };
 
-            using var reader = helper.ExecuteReaderByPage("SELECT * FROM UserInfo", "*", 2, 10, "Id > 0", (IDbDataParameter[])null, "Id ASC");
-            Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+                using var reader = helper.ExecuteReaderByPage("SELECT * FROM UserInfo", "*", 2, 10, "Id > 0", (IDbDataParameter[])null, "Id ASC");
+                Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T WHERE Id > 0 ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+            }
+            finally
+            {
+                DbUtil.EnableSqlServerOffsetFetch = previous;
+            }
         }
 
         [Fact]
@@ -172,19 +204,28 @@ namespace DotNet.Util.Tests.Db
         [Fact]
         public void GetDataTableByPage_SqlServer2012_CustomSqlOverload_EmitsDerivedTableAlias()
         {
-            var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
+            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            try
+            {
+                DbUtil.EnableSqlServerOffsetFetch = true;
+                var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
 
-            // 第 212 行重载内部会经 ToTableName() 把 SELECT 包成无别名 (SELECT ...)
-            helper.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", (IDbDataParameter[])null, "Id", "ASC");
-            Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+                // 第 212 行重载内部会经 ToTableName() 把 SELECT 包成无别名 (SELECT ...)
+                helper.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", (IDbDataParameter[])null, "Id", "ASC");
+                Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
 
-            // 调用方直接传带括号但没写别名的 (SELECT ...)，且 condition 为空
-            helper.GetDataTableByPage(100, 2, 10, "(SELECT * FROM UserInfo)", null, (IDbDataParameter[])null, "Id", "ASC");
-            Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+                // 调用方直接传带括号但没写别名的 (SELECT ...)，且 condition 为空
+                helper.GetDataTableByPage(100, 2, 10, "(SELECT * FROM UserInfo)", null, (IDbDataParameter[])null, "Id", "ASC");
+                Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) T ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
 
-            // 已带别名 ) U 的子查询不再外包括号，避免 ((...) U) T 语法错误
-            helper.GetDataTableByPage(100, 2, 10, "(SELECT * FROM UserInfo) U", null, (IDbDataParameter[])null, "Id", "ASC");
-            Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) U ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+                // 已带别名 ) U 的子查询不再外包括号，避免 ((...) U) T 语法错误
+                helper.GetDataTableByPage(100, 2, 10, "(SELECT * FROM UserInfo) U", null, (IDbDataParameter[])null, "Id", "ASC");
+                Assert.Equal("SELECT * FROM (SELECT * FROM UserInfo) U ORDER BY Id ASC OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", helper.LastSql);
+            }
+            finally
+            {
+                DbUtil.EnableSqlServerOffsetFetch = previous;
+            }
         }
 
         private static readonly System.Reflection.MethodInfo ImportDataSetMethod = typeof(DbHelper)
@@ -267,6 +308,26 @@ namespace DotNet.Util.Tests.Db
 
             Assert.True(reader.IsClosed);
             Assert.True(connection.Command.Disposed);
+        }
+
+        [Fact]
+        public void CloseHelper_WithOpenReader_DoesNotDisposeActiveReaderCommand()
+        {
+            var connection = new TrackingConnection();
+            var helper = new TestDbHelper { DbConnection = connection };
+
+            var reader = helper.ExecuteReader("select 1");
+            var activeCommand = connection.Command;
+            Assert.False(activeCommand.Disposed);
+
+            // 外部在 reader 未关闭时调用 Close/Dispose，不能提前释放归 reader 所有的命令
+            helper.Close();
+            Assert.False(activeCommand.Disposed);
+
+            // 归还 reader 时才释放命令，且重复关闭幂等
+            reader.Dispose();
+            Assert.True(activeCommand.Disposed);
+            reader.Close();
         }
 
         [Fact]

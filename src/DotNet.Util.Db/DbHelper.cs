@@ -81,6 +81,21 @@ namespace DotNet.Util
         /// </summary>
         protected DbCommand DbCommand { get; set; } = null;
 
+        // ExecuteReader 返回的包装器仍在持有活命令；在 reader 关闭前，DbHelper.Dispose 不得提前释放它。
+        private IDbCommand _readerOwnedCommand = null;
+
+        private void OnReaderCommandReleased(IDbCommand command)
+        {
+            if (ReferenceEquals(_readerOwnedCommand, command))
+            {
+                _readerOwnedCommand = null;
+            }
+            if (ReferenceEquals(DbCommand, command))
+            {
+                DbCommand = null;
+            }
+        }
+
         // 数据库适配器
         /// <summary>
         /// 数据库适配器
@@ -418,7 +433,7 @@ namespace DotNet.Util
         /// </summary>
         public virtual void Dispose()
         {
-            if (DbCommand != null)
+            if (DbCommand != null && !ReferenceEquals(DbCommand, _readerOwnedCommand))
             {
 #if DEBUG
                 Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + " :DbCommand Dispose: " + DbCommand + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);

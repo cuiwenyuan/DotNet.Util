@@ -97,17 +97,9 @@ namespace DotNet.Util
         /// <returns>字段值数组</returns>
         public static string[] FieldToArray(DataTable dt, string field)
         {
-            // 修复 P-8：原实现 dt.Select() 会为整表构建一次行数组（含排序/索引引擎开销），
-            // 这里直接遍历 dt.Rows，输出与原实现完全一致（保持首次出现顺序、Ordinal 去重、丢弃空串）。
-            var result = new List<string>();
-            var exists = new HashSet<string>();
-            foreach (DataRow dr in dt.Rows)
-            {
-                var value = dr[field].ToString();
-                if (value.IsNullOrEmpty()) continue;
-                if (exists.Add(value)) result.Add(value);
-            }
-            return result.ToArray();
+            // 保持与 dt.Select()（默认索引顺序）完全一致：P-8 曾改为遍历 dt.Rows / DataView，
+            // 在有主键或 DefaultView.Sort 时返回顺序会变化，收益极小，故还原为原实现。
+            return dt.Select().Select(n => n[field].ToString()).Distinct<string>().Where(t => !t.IsNullOrEmpty()).ToArray();
         }
         #endregion
 
