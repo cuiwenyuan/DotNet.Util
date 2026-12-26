@@ -60,7 +60,7 @@ namespace DotNet.Business
             {
                 return result;
             }
-            var key = "User:ByNickName:" + nickName.ToLower();
+            var key = "User:ByNickName:" + nickName.ToLowerInvariant();
             result = CacheUtil.Cache(key, () => new BaseUserManager().GetEntityByNickName(nickName), true);
             return result;
         }
@@ -82,7 +82,7 @@ namespace DotNet.Business
 
                 if (!entity.NickName.IsNullOrEmpty())
                 {
-                    key = "User:ByNickName:" + entity.NickName.ToLower();
+                    key = "User:ByNickName:" + entity.NickName.ToLowerInvariant();
                     //修复：该键的读取方期望 BaseUserEntity，原来写入 string 造成类型不一致/缓存失效
                     CacheUtil.Set<BaseUserEntity>(key, entity);
                 }
@@ -262,11 +262,11 @@ namespace DotNet.Business
             // 2016-01-06 吉日嘎拉 网点编号不能大小写转换，否则查询就乱套了，不能改变原样
             var code = userEntity.Code;
             var realName = userEntity.RealName;
-            //string simpleSpelling = userEntity.SimpleSpelling.ToLower();
+            //string simpleSpelling = userEntity.SimpleSpelling.ToLowerInvariant();
             var simpleSpelling = userEntity.SimpleSpelling;
             if (!simpleSpelling.IsNullOrEmpty())
             {
-                simpleSpelling = simpleSpelling.ToLower();
+                simpleSpelling = simpleSpelling.ToLowerInvariant();
             }
 
             var user = id + ";" + code + ";" + realName;
@@ -288,13 +288,13 @@ namespace DotNet.Business
                 for (var i = 1; i <= code.Length; i++)
                 {
                     // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "User:CompanyId:" + companyId + ":" + code.Substring(0, i).ToLower();
+                    key = "User:CompanyId:" + companyId + ":" + code.Substring(0, i).ToLowerInvariant();
                     //redisClient.AddItemToSortedSet(key, user, score);
                     //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
                 }
                 for (var i = 1; i <= realName.Length; i++)
                 {
-                    key = "User:CompanyId:" + companyId + ":" + realName.Substring(0, i).ToLower();
+                    key = "User:CompanyId:" + companyId + ":" + realName.Substring(0, i).ToLowerInvariant();
                     //redisClient.AddItemToSortedSet(key, user, score);
                     //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
                 }
@@ -312,14 +312,14 @@ namespace DotNet.Business
                 for (var i = 6; i <= code.Length; i++)
                 {
                     // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "User:CodeOrRealName:" + code.Substring(0, i).ToLower();
+                    key = "User:CodeOrRealName:" + code.Substring(0, i).ToLowerInvariant();
                     //redisClient.AddItemToSortedSet(key, user, score);
                     //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
                 }
             }
             if (!realName.Trim().IsNullOrEmpty())
             {
-                key = "User:CodeOrRealName:" + realName.ToLower();
+                key = "User:CodeOrRealName:" + realName.ToLowerInvariant();
                 //redisClient.AddItemToSortedSet(key, user, score);
                 //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
             }

@@ -183,17 +183,17 @@ namespace DotNet.Business
             // 01：所有网点查询的缓存数据方法
             if (!code.IsNullOrEmpty())
             {
-                key = "All:" + code.ToLower();
+                key = "All:" + code.ToLowerInvariant();
                 CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
             }
             if (!name.IsNullOrEmpty())
             {
-                key = "All:" + name.ToLower();
+                key = "All:" + name.ToLowerInvariant();
                 CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
             }
             if (!simpleSpelling.IsNullOrEmpty())
             {
-                key = "All:" + simpleSpelling.ToLower();
+                key = "All:" + simpleSpelling.ToLowerInvariant();
                 CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
             }
         }
@@ -228,17 +228,17 @@ namespace DotNet.Business
                 if (!code.IsNullOrEmpty())
                 {
                     // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "ParentId:" + parentId + ":" + code.ToLower();
+                    key = "ParentId:" + parentId + ":" + code.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!name.IsNullOrEmpty())
                 {
-                    key = "ParentId:" + parentId + ":" + name.ToLower();
+                    key = "ParentId:" + parentId + ":" + name.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!simpleSpelling.IsNullOrEmpty())
                 {
-                    key = "ParentId:" + parentId + ":" + simpleSpelling.ToLower();
+                    key = "ParentId:" + parentId + ":" + simpleSpelling.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
             }
@@ -275,17 +275,17 @@ namespace DotNet.Business
                 if (!code.IsNullOrEmpty())
                 {
                     // 2016-01-18 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "CompanyId:" + organizationEntity.CompanyId + ":" + code.ToLower();
+                    key = "CompanyId:" + organizationEntity.CompanyId + ":" + code.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!name.IsNullOrEmpty())
                 {
-                    key = "CompanyId:" + organizationEntity.CompanyId + ":" + name.ToLower();
+                    key = "CompanyId:" + organizationEntity.CompanyId + ":" + name.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!simpleSpelling.IsNullOrEmpty())
                 {
-                    key = "CompanyId:" + organizationEntity.CompanyId + ":" + simpleSpelling.ToLower();
+                    key = "CompanyId:" + organizationEntity.CompanyId + ":" + simpleSpelling.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
             }
@@ -323,17 +323,17 @@ namespace DotNet.Business
                 if (!code.IsNullOrEmpty())
                 {
                     // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "CostCenterId:" + costCenterId + ":" + code.ToLower();
+                    key = "CostCenterId:" + costCenterId + ":" + code.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!name.IsNullOrEmpty())
                 {
-                    key = "CostCenterId:" + costCenterId + ":" + name.ToLower();
+                    key = "CostCenterId:" + costCenterId + ":" + name.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!simpleSpelling.IsNullOrEmpty())
                 {
-                    key = "CostCenterId:" + costCenterId + ":" + simpleSpelling.ToLower();
+                    key = "CostCenterId:" + costCenterId + ":" + simpleSpelling.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
             }
@@ -345,17 +345,17 @@ namespace DotNet.Business
                 if (!code.IsNullOrEmpty())
                 {
                     // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "ProvinceId:" + provinceId + ":" + code.ToLower();
+                    key = "ProvinceId:" + provinceId + ":" + code.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!name.IsNullOrEmpty())
                 {
-                    key = "ProvinceId:" + provinceId + ":" + name.ToLower();
+                    key = "ProvinceId:" + provinceId + ":" + name.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!simpleSpelling.IsNullOrEmpty())
                 {
-                    key = "ProvinceId:" + provinceId + ":" + simpleSpelling.ToLower();
+                    key = "ProvinceId:" + provinceId + ":" + simpleSpelling.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
             }
@@ -367,17 +367,17 @@ namespace DotNet.Business
                 if (!code.IsNullOrEmpty())
                 {
                     // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "CityId:" + cityId + ":" + code.ToLower();
+                    key = "CityId:" + cityId + ":" + code.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!name.IsNullOrEmpty())
                 {
-                    key = "CityId:" + cityId + ":" + name.ToLower();
+                    key = "CityId:" + cityId + ":" + name.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!simpleSpelling.IsNullOrEmpty())
                 {
-                    key = "CityId:" + cityId + ":" + simpleSpelling.ToLower();
+                    key = "CityId:" + cityId + ":" + simpleSpelling.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
             }
@@ -389,17 +389,17 @@ namespace DotNet.Business
                 if (!code.IsNullOrEmpty())
                 {
                     // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "StartId:" + startId + ":" + code.ToLower();
+                    key = "StartId:" + startId + ":" + code.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!name.IsNullOrEmpty())
                 {
-                    key = "StartId:" + startId + ":" + name.ToLower();
+                    key = "StartId:" + startId + ":" + name.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 if (!simpleSpelling.IsNullOrEmpty())
                 {
-                    key = "StartId:" + startId + ":" + simpleSpelling.ToLower();
+                    key = "StartId:" + startId + ":" + simpleSpelling.ToLowerInvariant();
                     CacheUtil.Set(key, organization, new TimeSpan(15, 0, 0, 0));
                 }
                 // 获取上级的上级，一直进行循环，在缓存里进行计算，提高效率
@@ -417,7 +417,7 @@ namespace DotNet.Business
                 Id = BaseUtil.ConvertToInt(dataReader[BaseOrganizationEntity.FieldId].ToString()),
                 Code = dataReader[BaseOrganizationEntity.FieldCode].ToString(),
                 Name = dataReader[BaseOrganizationEntity.FieldName].ToString(),
-                SimpleSpelling = dataReader[BaseOrganizationEntity.FieldSimpleSpelling].ToString().ToLower(),
+                SimpleSpelling = dataReader[BaseOrganizationEntity.FieldSimpleSpelling].ToString().ToLowerInvariant(),
                 CostCenterId = dataReader[BaseOrganizationEntity.FieldCostCenterId].ToString(),
                 ProvinceId = BaseUtil.ConvertToInt(dataReader[BaseOrganizationEntity.FieldProvinceId].ToString()),
                 CompanyId = BaseUtil.ConvertToInt(dataReader[BaseOrganizationEntity.FieldCompanyId].ToString()),

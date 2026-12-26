@@ -517,12 +517,12 @@ namespace DotNet.Business
                 if (entity.QuickQuery.IsNullOrEmpty())
                 {
                     // 2015-12-11 吉日嘎拉 全部小写，提高Oracle的效率
-                    entity.QuickQuery = StringUtil.GetPinyin(entity.Name).ToLower();
+                    entity.QuickQuery = StringUtil.GetPinyin(entity.Name).ToLowerInvariant();
                 }
                 if (entity.SimpleSpelling.IsNullOrEmpty())
                 {
                     // 2015-12-11 吉日嘎拉 全部小写，提高Oracle的效率
-                    entity.SimpleSpelling = StringUtil.GetSimpleSpelling(entity.Name).ToLower();
+                    entity.SimpleSpelling = StringUtil.GetSimpleSpelling(entity.Name).ToLowerInvariant();
                 }
                 result += UpdateEntity(entity);
             }
@@ -556,7 +556,7 @@ namespace DotNet.Business
                 }
 
                 dbParameters = new List<IDbDataParameter>();
-                searchKey = searchKey.Trim().ToLower();
+                searchKey = searchKey.Trim().ToLowerInvariant();
                 if (!searchKey.IsNullOrEmpty())
                 {
                     sb.Append(string.Format(" AND ({0} LIKE {1}", BaseOrganizationEntity.FieldName, DbHelper.GetParameter(BaseOrganizationEntity.FieldName)));

@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -60,7 +61,8 @@ namespace DotNet.Util
                 json = JsonUtil.ObjectToJson(param);
             }
 
-            var timeStamp = DateTime.Now.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");//GTM时间
+            // 修复 R11-6：显式 InvariantCulture，避免 th-TH 下输出佛历年份（如 2569）导致阿里云接口拒签
+            var timeStamp = DateTime.Now.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);//GTM时间
             // 声明一个字典
             var dic = new Dictionary<string, string>
             {

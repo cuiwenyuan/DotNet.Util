@@ -54,15 +54,23 @@ namespace DotNet.Util
                     var val = default(Tuple<LogPathEntry, string>);
                     while (LogQueue.TryDequeue(out val))
                     {
-                        var sb = PoolUtil.StringBuilder.Get();
-                        sb.Append(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat));
-                        sb.Append(" ");
-                        sb.Append(Thread.CurrentThread.ManagedThreadId);
-                        sb.Append(" ");
-                        sb.Append(val.Item2);
-                        Trace.WriteLine(sb);
-                        //大并发时，写入文本日志速度太慢会积压，内存占用高
-                        WriteLogEntry(val.Item1, sb.Return());
+                        // 保护后台写线程：单条日志的路径解析/目录创建/写盘异常不得终止整个长驻任务
+                        try
+                        {
+                            var sb = PoolUtil.StringBuilder.Get();
+                            sb.Append(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat));
+                            sb.Append(" ");
+                            sb.Append(Thread.CurrentThread.ManagedThreadId);
+                            sb.Append(" ");
+                            sb.Append(val.Item2);
+                            Trace.WriteLine(sb);
+                            //大并发时，写入文本日志速度太慢会积压，内存占用高
+                            WriteLogEntry(val.Item1, sb.Return());
+                        }
+                        catch (Exception ex)
+                        {
+                            Trace.WriteLine("FileLogUtil background write failed: " + ex);
+                        }
                     }
                     //重新设置信号
                     Pause.Reset();
@@ -212,8 +220,7 @@ namespace DotNet.Util
                 var retryPath = EnsureWritablePath(entry);
                 if (string.Equals(retryPath, logPath, StringComparison.OrdinalIgnoreCase))
                 {
-                    LogUtil.WriteException(ex);
-                    LogUtil.WriteLog("logPath:" + logPath + "logContent:" + logContent, "Exception");
+                    LogWriteFailure(ex, logPath, logContent);
                     return;
                 }
 
@@ -223,10 +230,25 @@ namespace DotNet.Util
                 }
                 catch (Exception retryEx)
                 {
-                    LogUtil.WriteException(retryEx);
-                    LogUtil.WriteLog("logPath:" + retryPath + "logContent:" + logContent, "Exception");
+                    LogWriteFailure(retryEx, retryPath, logContent);
                 }
             }
+        }
+
+        /// <summary>
+        /// 记录写盘失败；错误日志本身再次失败时只写 Trace，避免自喂循环无限入队。
+        /// </summary>
+        private static void LogWriteFailure(Exception ex, string logPath, string logContent)
+        {
+            const string marker = "[FileLogUtilError]";
+            if (logContent.IndexOf(marker, StringComparison.Ordinal) >= 0)
+            {
+                Trace.WriteLine("FileLogUtil background write failed: " + ex);
+                return;
+            }
+
+            LogUtil.WriteException(ex);
+            LogUtil.WriteLog(marker + " logPath:" + logPath + "logContent:" + logContent, "Exception");
         }
 
         private static string ResolveLogPath(string logDir, string fileName, string extension, string fileNamePattern, bool hasSequence)

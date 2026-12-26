@@ -47,13 +47,18 @@ namespace DotNet.Util
         {
 #if NET462_OR_GREATER
             //修复：子键可能不存在（OpenSubKey 返回 null），且注册表值可能不是 string 类型
-            var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, false);
-            return registryKey?.GetValue(key)?.ToString();
+            // 修复 R11-8：及时释放 RegistryKey 句柄
+            using (var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, false))
+            {
+                return registryKey?.GetValue(key)?.ToString();
+            }
 #elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, false);
-                return registryKey?.GetValue(key)?.ToString();
+                using (var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, false))
+                {
+                    return registryKey?.GetValue(key)?.ToString();
+                }
             }
             return null;
 #endif
@@ -75,21 +80,17 @@ namespace DotNet.Util
             {
 #if NET462_OR_GREATER
                 //修复：子键不存在时 OpenSubKey 返回 null，需先创建，避免 NullReferenceException
-                var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, true);
-                if (registryKey == null)
+                using (var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, true) ?? Registry.LocalMachine.CreateSubKey(SubKey))
                 {
-                    registryKey = Registry.LocalMachine.CreateSubKey(SubKey);
+                    registryKey?.SetValue(key, keyValue);
                 }
-                registryKey.SetValue(key, keyValue);
 #elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                 {
-                    var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, true);
-                    if (registryKey == null)
+                    using (var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, true) ?? Registry.LocalMachine.CreateSubKey(SubKey))
                     {
-                        registryKey = Registry.LocalMachine.CreateSubKey(SubKey);
+                        registryKey?.SetValue(key, keyValue);
                     }
-                    registryKey.SetValue(key, keyValue);
                 }
 #endif
             }
@@ -127,23 +128,8 @@ namespace DotNet.Util
         {
             var result = false;
 #if NET462_OR_GREATER
-            var registryKey = Registry.LocalMachine.OpenSubKey(subKey, false);
-            if (registryKey != null)
+            using (var registryKey = Registry.LocalMachine.OpenSubKey(subKey, false))
             {
-                var subKeyNames = registryKey.GetSubKeyNames();
-                for (var i = 0; i < subKeyNames.Length; i++)
-                {
-                    if (key.Equals(subKeyNames[i]))
-                    {
-                        result = true;
-                        break;
-                    }
-                }
-            }
-#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                var registryKey = Registry.LocalMachine.OpenSubKey(subKey, false);
                 if (registryKey != null)
                 {
                     var subKeyNames = registryKey.GetSubKeyNames();
@@ -153,6 +139,25 @@ namespace DotNet.Util
                         {
                             result = true;
                             break;
+                        }
+                    }
+                }
+            }
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                using (var registryKey = Registry.LocalMachine.OpenSubKey(subKey, false))
+                {
+                    if (registryKey != null)
+                    {
+                        var subKeyNames = registryKey.GetSubKeyNames();
+                        for (var i = 0; i < subKeyNames.Length; i++)
+                        {
+                            if (key.Equals(subKeyNames[i]))
+                            {
+                                result = true;
+                                break;
+                            }
                         }
                     }
                 }

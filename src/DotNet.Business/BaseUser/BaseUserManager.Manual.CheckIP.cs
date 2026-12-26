@@ -85,7 +85,7 @@ namespace DotNet.Business
             }
 
             // 提高效率，全小写转换
-            ipAddress = ipAddress.ToLower();
+            ipAddress = ipAddress.ToLowerInvariant();
             // 这里是处理，多个IP的问题
             var ip = ipAddress.Split(';');
 
@@ -119,7 +119,7 @@ namespace DotNet.Business
                 while (dataReader.Read())
                 {
                     var key = "IP:" + dataReader[BaseParameterEntity.FieldParameterId];
-                    var ipAddress = dataReader[BaseParameterEntity.FieldParameterContent].ToString().ToLower();
+                    var ipAddress = dataReader[BaseParameterEntity.FieldParameterContent].ToString().ToLowerInvariant();
                     CacheUtil.Set(key, ipAddress);
                     result++;
                     Console.WriteLine(result + " : " + ipAddress);
@@ -176,7 +176,7 @@ namespace DotNet.Business
             {
                 while (dataReader.Read())
                 {
-                    var ipAddress = dataReader[BaseParameterEntity.FieldParameterContent].ToString().ToLower();
+                    var ipAddress = dataReader[BaseParameterEntity.FieldParameterContent].ToString().ToLowerInvariant();
                     CacheUtil.Set(key, ipAddress);
                     result++;
                 }

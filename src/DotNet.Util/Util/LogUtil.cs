@@ -50,7 +50,8 @@ namespace DotNet.Util
             }
             //var logDirectory = string.Format(@"{0}\Log\"+ folder, AppDomain.CurrentDomain.SetupInformation.ApplicationBase);
             //Troy.Cui 2020-02-29 返回各种.NET项目的当前运行路径
-            var logDirectory = string.Format(@"{0}\Log\" + folder, AppDomain.CurrentDomain.BaseDirectory);
+            // 修复 R11-7：用 PathHelper.CombinePath 替代硬编码 "\"，跨平台规范日志目录
+            var logDirectory = PathHelper.CombinePath(AppDomain.CurrentDomain.BaseDirectory, "Log", folder);
 
             //记录错误日志文件的路径
             if (!Directory.Exists(logDirectory))

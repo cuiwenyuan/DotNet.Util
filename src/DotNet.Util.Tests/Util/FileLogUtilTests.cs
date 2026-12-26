@@ -242,7 +242,7 @@ namespace DotNet.Util.Tests.Util
                 Thread.Sleep(50);
             }
 
-            Assert.True(false, "后台写日志线程未在 5 秒内落盘：" + expectedContent);
+            Assert.Fail("后台写日志线程未在 5 秒内落盘：" + expectedContent);
         }
     }
 }

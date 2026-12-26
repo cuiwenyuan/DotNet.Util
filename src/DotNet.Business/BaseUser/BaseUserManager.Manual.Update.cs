@@ -72,12 +72,12 @@ namespace DotNet.Business
                     if (entity.QuickQuery.IsNullOrEmpty())
                     {
                         // 2015-12-11 吉日嘎拉 全部小写，提高Oracle的效率
-                        entity.QuickQuery = StringUtil.GetPinyin(entity.RealName).ToLower();
+                        entity.QuickQuery = StringUtil.GetPinyin(entity.RealName).ToLowerInvariant();
                     }
                     if (entity.SimpleSpelling.IsNullOrEmpty())
                     {
                         // 2015-12-11 吉日嘎拉 全部小写，提高Oracle的效率
-                        entity.SimpleSpelling = StringUtil.GetSimpleSpelling(entity.RealName).ToLower();
+                        entity.SimpleSpelling = StringUtil.GetSimpleSpelling(entity.RealName).ToLowerInvariant();
                     }
 
                     // 获取原始实体信息

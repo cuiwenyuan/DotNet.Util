@@ -192,26 +192,35 @@ namespace DotNet.Util
         {
             var cpuSerialNo = string.Empty;
 #if NET462_OR_GREATER
-            var managementClass = new ManagementClass("Win32_Processor");
-            var managementObjectCollection = managementClass.GetInstances();
-            foreach (var o in managementObjectCollection)
+            // 修复 R11-8：及时释放 WMI 对象与集合句柄
+            using (var managementClass = new ManagementClass("Win32_Processor"))
+            using (var managementObjectCollection = managementClass.GetInstances())
             {
-                var managementObject = (ManagementObject)o;
-                // 可能是有多个
-                cpuSerialNo = managementObject.Properties["ProcessorId"].Value.ToString();
-                break;
+                foreach (var o in managementObjectCollection)
+                {
+                    using (var managementObject = (ManagementObject)o)
+                    {
+                        // 可能是有多个
+                        cpuSerialNo = managementObject.Properties["ProcessorId"].Value?.ToString();
+                        break;
+                    }
+                }
             }
 #elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                var managementClass = new ManagementClass("Win32_Processor");
-                var managementObjectCollection = managementClass.GetInstances();
-                foreach (var o in managementObjectCollection)
+                using (var managementClass = new ManagementClass("Win32_Processor"))
+                using (var managementObjectCollection = managementClass.GetInstances())
                 {
-                    var managementObject = (ManagementObject)o;
-                    // 可能是有多个
-                    cpuSerialNo = managementObject.Properties["ProcessorId"].Value.ToString();
-                    break;
+                    foreach (var o in managementObjectCollection)
+                    {
+                        using (var managementObject = (ManagementObject)o)
+                        {
+                            // 可能是有多个
+                            cpuSerialNo = managementObject.Properties["ProcessorId"].Value?.ToString();
+                            break;
+                        }
+                    }
                 }
             }
 #endif
@@ -225,26 +234,34 @@ namespace DotNet.Util
         {
             var hardDisk = string.Empty;
 #if NET462_OR_GREATER
-            var managementClass = new ManagementClass("Win32_DiskDrive");
-            var managementObjectCollection = managementClass.GetInstances();
-            foreach (var o in managementObjectCollection)
+            using (var managementClass = new ManagementClass("Win32_DiskDrive"))
+            using (var managementObjectCollection = managementClass.GetInstances())
             {
-                var managementObject = (ManagementObject)o;
-                // 可能是有多个
-                hardDisk = (string)managementObject.Properties["Model"].Value;
-                break;
+                foreach (var o in managementObjectCollection)
+                {
+                    using (var managementObject = (ManagementObject)o)
+                    {
+                        // 可能是有多个
+                        hardDisk = managementObject.Properties["Model"].Value as string;
+                        break;
+                    }
+                }
             }
 #elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                var managementClass = new ManagementClass("Win32_DiskDrive");
-                var managementObjectCollection = managementClass.GetInstances();
-                foreach (var o in managementObjectCollection)
+                using (var managementClass = new ManagementClass("Win32_DiskDrive"))
+                using (var managementObjectCollection = managementClass.GetInstances())
                 {
-                    var managementObject = (ManagementObject)o;
-                    // 可能是有多个
-                    hardDisk = (string)managementObject.Properties["Model"].Value;
-                    break;
+                    foreach (var o in managementObjectCollection)
+                    {
+                        using (var managementObject = (ManagementObject)o)
+                        {
+                            // 可能是有多个
+                            hardDisk = managementObject.Properties["Model"].Value as string;
+                            break;
+                        }
+                    }
                 }
             }
 #endif

@@ -123,7 +123,7 @@ namespace DotNet.Util
             }
             else if (dbHelper.CurrentDbType == CurrentDbType.Oracle)
             {
-                sb.Append(string.Format("SELECT COUNT(*) FROM User_tables WHERE table_name = '{0}'", tableName.ToUpper()));
+                sb.Append(string.Format("SELECT COUNT(*) FROM User_tables WHERE table_name = '{0}'", tableName.ToUpperInvariant()));
             }
             else if (dbHelper.CurrentDbType == CurrentDbType.MySql)
             {
@@ -163,7 +163,7 @@ namespace DotNet.Util
             var sb = PoolUtil.StringBuilder.Get();
             if (dbHelper.CurrentDbType == CurrentDbType.Oracle)
             {
-                sb.Append($"SELECT COUNT(*) FROM USER_SEQUENCES WHERE SEQUENCE_NAME = '{sequenceName.ToUpper()}'");
+                sb.Append($"SELECT COUNT(*) FROM USER_SEQUENCES WHERE SEQUENCE_NAME = '{sequenceName.ToUpperInvariant()}'");
             }
             else if (dbHelper.CurrentDbType == CurrentDbType.Db2)
             {
@@ -181,7 +181,7 @@ namespace DotNet.Util
             }
             if (!result && dbHelper.CurrentDbType == CurrentDbType.Oracle && autoCreate)
             {
-                dbHelper.ExecuteNonQuery($"CREATE SEQUENCE {sequenceName.ToUpper()} START WITH 1 INCREMENT BY 1", commandTimeout: commandTimeout);
+                dbHelper.ExecuteNonQuery($"CREATE SEQUENCE {sequenceName.ToUpperInvariant()} START WITH 1 INCREMENT BY 1", commandTimeout: commandTimeout);
             }
             return result;
         }

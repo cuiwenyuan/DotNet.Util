@@ -6,6 +6,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Reflection;
 
 namespace DotNet.Util
@@ -87,7 +88,8 @@ namespace DotNet.Util
                 conversionType = nullableConverter.UnderlyingType;
             }
 
-            return Convert.ChangeType(value, conversionType);
+            // 修复 R11-2：显式 InvariantCulture，与 BaseUtil.ChangeType 保持一致（de-DE 下 "1234.56" 曾被误转为 123456）
+            return Convert.ChangeType(value, conversionType, CultureInfo.InvariantCulture);
         }
 
         /// <summary>

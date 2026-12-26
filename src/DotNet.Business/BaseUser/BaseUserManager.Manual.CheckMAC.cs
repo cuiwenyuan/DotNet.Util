@@ -57,7 +57,7 @@ namespace DotNet.Business
             }
 
             // 提高效率，全小写转换
-            macAddress = macAddress.ToLower();
+            macAddress = macAddress.ToLowerInvariant();
 
             // 这里是处理，多个mac的问题
             var mac = macAddress.Split(';');
@@ -155,7 +155,7 @@ namespace DotNet.Business
                 {
                     var key = "MAC:" + dataReader[BaseParameterEntity.FieldParameterId];
 
-                    var macAddress = dataReader[BaseParameterEntity.FieldParameterContent].ToString().ToLower();
+                    var macAddress = dataReader[BaseParameterEntity.FieldParameterContent].ToString().ToLowerInvariant();
                     CacheUtil.Set(key, macAddress);
                     result++;
                     if (result % 500 == 0)
@@ -265,7 +265,7 @@ namespace DotNet.Business
                             parameterEntity.ParameterCode = "Single";
                             parameterEntity.ParameterId = userId;
                             // 这里之际保存小写、就效率也高，省事了
-                            parameterEntity.ParameterContent = mac[i].Trim().ToLower();
+                            parameterEntity.ParameterContent = mac[i].Trim().ToLowerInvariant();
                             parameterManager.Add(parameterEntity);
                         }
                     }
@@ -306,7 +306,7 @@ namespace DotNet.Business
                             // parameterCode = dt.Rows[j][BaseParameterEntity.FieldParameterCode].ToString();
                             parameterCotent = dt.Rows[j][BaseParameterEntity.FieldParameterContent].ToString();
                             // 简单格式化一下
-                            result = (mac[i].ToLower()).Equals(parameterCotent.ToLower());
+                            result = (mac[i].ToLowerInvariant()).Equals(parameterCotent.ToLowerInvariant());
                             if (result)
                             {
                                 break;

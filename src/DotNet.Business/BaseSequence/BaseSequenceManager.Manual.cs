@@ -405,7 +405,7 @@ namespace DotNet.Business
         public string GetDb2Sequence(string sequenceName)
         {
             // 当前是自增量，并且是DB2数据库。名称会拼进 SQL，只允许标识符字符。
-            sequenceName = RequireSqlIdentifier(sequenceName.ToUpper());
+            sequenceName = RequireSqlIdentifier(sequenceName.ToUpperInvariant());
             return DbHelper.ExecuteScalar("SELECT NEXTVAL FOR " + sequenceName + " FROM sysibm.sysdummy1").ToString();
         }
 
@@ -414,7 +414,7 @@ namespace DotNet.Business
         /// </summary>
         private static string NormalizeOracleSequenceName(string sequenceName)
         {
-            var upperName = (sequenceName ?? string.Empty).ToUpper();
+            var upperName = (sequenceName ?? string.Empty).ToUpperInvariant();
             var dot = upperName.LastIndexOf('.');
             var normalized = dot >= 0
                 ? upperName.Substring(0, dot + 1) + upperName.Substring(dot + 1).Cut(30)

@@ -2622,17 +2622,10 @@ namespace DotNet.Util
                 }
             }
 #elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
-            //非web程序引用
-            virtualPath = virtualPath.Replace("/", "\\");
-            if (virtualPath.StartsWith("~"))
-            {
-                //HostingEnvironment.MapPath(@"~/Views/Emails");
-                return Path.GetFullPath(virtualPath);
-            }
-            else
-            {
-                return Path.GetFullPath("~/" + virtualPath);
-            }
+            // 修复 R11-7：~ 代表应用根目录，用 PathHelper.CombinePath 按当前 OS 规范拼接，
+            // 不再硬编码 "\" 或把 "~" 当作字面目录（Linux 下反斜杠不是分隔符）
+            var relativePath = (virtualPath ?? string.Empty).TrimStart('~').TrimStart('/', '\\');
+            return Path.GetFullPath(PathHelper.CombinePath(AppDomain.CurrentDomain.BaseDirectory, relativePath));
 #endif
         }
     }

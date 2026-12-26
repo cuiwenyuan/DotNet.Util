@@ -62,6 +62,12 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
 - **`MemoryUtil` 跨 TFM 行为对齐**：`Remove` 在 netstandard/net5+ 分支原恒返回 `true`，现与 net462 一致（键不存在返回 `false`）；net462 的 `Set(..., CacheDependency, ...)` 不再丢弃 `dependencies` 参数，且由 `Cache.Add` 改为 `Cache.Insert`（同名 key 可覆盖）。
 - **跨平台路径拼接**：`UserConfigUtil.ConfigFileName`、`HttpUtil.DownloadPicture`、`IpUtil` 默认 IP 库路径改用 `PathHelper.CombinePath`（按运行时操作系统规范分隔符）取代硬编码 `"\\"`。
 - **热点路径性能改进**：`JsonUtil.ObjectToJson` 移除无意义的 UTF-8 字节往返；`JsonUtil.DataTableToJson` 预计算列名并按列序取值；`MemoryUtil.SearchByRegex` 缓存已编译正则（上限 64 条）；`DataReaderExtension.ToAnyList`/`ToAnyEntity` 按 `(Type, 列名序列)` 缓存 `PropertyInfo[]` 并消除重复索引器读取；`DbHelper.ImportFilledRows` 预先计算列映射并按列序取值（保持 staging、表达式列、追加与回滚语义不变，5000×10 实测约 2.2x）；`FileLogUtil.GetLogPath` 调用线程命中缓存时不再同步做 `Directory.Exists`/`File.Exists`/`FileInfo.Length`，改为后台写线程写前检查轮转并在写失败时失效重解析（1000 次实测 68~93ms → 2~6ms，外部删除日志文件与 `LogFileMaxSize` 轮转语义保持）。
+- **第 11 轮复查修复**：
+  - `HttpContextUtil.GetCurrentHttpContext` 兼容 `AsyncLocal<HttpContext>`（Microsoft.AspNetCore.Http 2.x）与 `AsyncLocal<HttpContextHolder>`（ASP.NET Core 8+）两种内部实现，修复 net6/8/10 下启用该类型后必抛 `ArgumentException` 的问题；内部字段缺失时返回 `null` 而不抛。
+  - `ReflectionUtil.ChangeType2` 显式传 `InvariantCulture`；`SmsUtil.Aliyun` 的阿里云短信 `Timestamp` 补 `InvariantCulture`（避免 th-TH 输出佛历年份）；`BaseSequenceManager` 与 `DbUtil.Exists` 的 Oracle/DB2 标识符转大写改 `ToUpperInvariant`；`DotNet.Business` 缓存键/检索键的 `.ToLower()` 统一改 `ToLowerInvariant`。
+  - `FileLogUtil` 后台写线程对单条日志处理加兜底 catch，避免路径解析/目录创建异常永久终止写线程；写盘失败的错误日志带标记，防止持续失败时自喂循环无限入队。
+  - `VerifyCodeImage.CreateImageOnPage` 补齐 netstandard/net5+ 分支（写入 `Response.Body` 并规范 `using` 释放）；`Utils.GetMapPath` 与 `LogUtil` 去掉硬编码 `"\\"`，用 `PathHelper.CombinePath` 跨平台拼接并把 `~` 解析为应用根目录；`PathProvider.MapPath` 去除前导分隔符防止绝对路径覆盖 `WebRootPath`。
+  - `RegistryUtil` 与 `MachineInfo` 及时 Dispose `RegistryKey` / WMI 对象与集合句柄。
 
 ## [1.2.2026.918] - 2026-09-18
 

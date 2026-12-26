@@ -340,21 +340,26 @@ namespace DotNet.Util
         /// <param name="httpContext">上下文</param>
         public void CreateImageOnPage(string code, double multValue, HttpContext httpContext)
         {
-            var memoryStream = new System.IO.MemoryStream();
-            var bitmap = CreateImage(code, multValue);
-            bitmap.Save(memoryStream, System.Drawing.Imaging.ImageFormat.Jpeg);
-#if NET462_OR_GREATER
-            httpContext.Response.ClearContent();
-            httpContext.Response.ContentType = "image/Jpeg";
-            httpContext.Response.BinaryWrite(memoryStream.ToArray());
-#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
-            //.NET STANDARD 2.0的实现方式
-#endif
+            if (httpContext == null)
+            {
+                throw new ArgumentNullException(nameof(httpContext));
+            }
 
-            memoryStream.Close();
-            memoryStream = null;
-            bitmap.Dispose();
-            bitmap = null;
+            using (var memoryStream = new System.IO.MemoryStream())
+            using (var bitmap = CreateImage(code, multValue))
+            {
+                bitmap.Save(memoryStream, System.Drawing.Imaging.ImageFormat.Jpeg);
+#if NET462_OR_GREATER
+                httpContext.Response.ClearContent();
+                httpContext.Response.ContentType = "image/Jpeg";
+                httpContext.Response.BinaryWrite(memoryStream.ToArray());
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
+                // ASP.NET Core / .NET Standard：写入 Response.Body
+                httpContext.Response.ContentType = "image/Jpeg";
+                var bytes = memoryStream.ToArray();
+                httpContext.Response.Body.Write(bytes, 0, bytes.Length);
+#endif
+            }
         }
 
         /// <summary>

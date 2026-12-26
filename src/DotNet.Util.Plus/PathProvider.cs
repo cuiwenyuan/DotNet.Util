@@ -30,8 +30,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public string MapPath(string path)
         {
-            var filePath = Path.Combine(_hostingEnvironment.WebRootPath, path);
-            return filePath;
+            // 修复 R11-9：去掉前导分隔符避免绝对路径覆盖 WebRootPath，并用 PathHelper 规范跨平台分隔符
+            var relativePath = (path ?? string.Empty).TrimStart('/', '\\');
+            return Path.GetFullPath(PathHelper.CombinePath(
+                _hostingEnvironment.WebRootPath ?? AppDomain.CurrentDomain.BaseDirectory, relativePath));
         }
     }
 }
