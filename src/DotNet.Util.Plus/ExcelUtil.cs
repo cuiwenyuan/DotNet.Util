@@ -205,17 +205,19 @@ namespace DotNet.Util
                     rowIndex++;
                 }
 
-                // 4.生成文件
-                var fs = new FileStream(filePath, FileMode.Create);
-                workbook.Write(fs);
-                fs.Close();
+                // 4.生成文件（修复 R14-11：using 确保异常时释放文件句柄）
+                using (var fs = new FileStream(filePath, FileMode.Create))
+                {
+                    workbook.Write(fs);
+                }
 
                 // 5.返回下载路径
                 return urlPath;
             }
-            catch (Exception ex)
+            catch
             {
-                throw ex;
+                // 修复 R14-11：throw; 保留原始异常堆栈，原 throw ex; 会重置堆栈
+                throw;
             }
         }
 

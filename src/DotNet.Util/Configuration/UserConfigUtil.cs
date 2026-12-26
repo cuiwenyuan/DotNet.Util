@@ -1319,9 +1319,21 @@ namespace DotNet.Util
             if (xmlNodeList != null)
                 foreach (XmlNode xmlNode in xmlNodeList)
                 {
-                    if (xmlNode.Attributes != null && xmlNode.Attributes["key"].Value.ToUpper().Equals(key.ToUpper()))
+                    // 修复 R14-8：<appSettings> 中可能存在无 key/value 属性的 <add> 节点，直接 .Value 会抛 NRE；
+                    // 键名比较改用 OrdinalIgnoreCase，避免区域性大小写折叠
+                    var keyAttr = xmlNode.Attributes?["key"];
+                    if (keyAttr != null && string.Equals(keyAttr.Value, key, StringComparison.OrdinalIgnoreCase))
                     {
-                        xmlNode.Attributes["value"].Value = keyValue;
+                        var valueAttr = xmlNode.Attributes["value"];
+                        if (valueAttr != null)
+                        {
+                            valueAttr.Value = keyValue;
+                        }
+                        else
+                        {
+                            xmlNode.Attributes.Append(xmlDocument.CreateAttribute("value"));
+                            xmlNode.Attributes["value"].Value = keyValue;
+                        }
                         result = true;
                         exists = true;
                         break;

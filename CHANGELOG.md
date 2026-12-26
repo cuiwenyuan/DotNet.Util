@@ -77,6 +77,15 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - `JsonSplit.Split` 对未加引号的 JSON `null` 字面量判定不再依赖 `json[i - 5] == ':'` 的位置猜测，改为记录当前值是否以引号开始；修复 `{"a":  null}`、`{"a":null }` 等带空白场景下解析成 `"null"` / `"null "` 的问题，带引号的 `"null"` 仍保留为字符串。
   - `BaseManager.RemoveCache(int/long/string)` 与 `BaseUserRoleManager.RemoveCache(int)`、`BaseMessageQueueManager.RemoveCache` 的缓存失效正则改用 `Regex.Escape` 转义表名/前缀并去掉误加在 `.` 后的 `+`（原 `.+\d+` / `.+\w+` 会匹配任意字符并误删相邻实体缓存）；消息队列前缀正则同步改为正确的后缀通配。
   - `Utils.TransHtml` 与 `WebUtil.UpLoadFile` 用 `PathHelper.CombinePath` 取代硬编码 `"\\"`，并给 `TransHtml` 的 `StringWriter` / `FileStream` 补 `using` 确保异常时释放句柄（保留原有路径消毒与防穿越语义）。
+- **第 14 轮复查修复**：
+  - `SqlBuilder.SetWhere(string)` 剥离前导 `AND` 时增加单词边界判断，修复 `"ANDROID = 1"` 被截成 `"ROID = 1"` 生成错误 SQL 的问题；前导空白处理同步规范化。
+  - `DbHelper.OpenAsync(string connectionString)` 补齐事务保护（与同步 `Open(string)` 一致，事务中抛 `InvalidOperationException`，不再静默销毁事务所属连接）。
+  - `Utils.ReplaceString`（net4x）用 `MatchEvaluator` 按字面量返回替换串并加 1 秒超时，修复替换串含 `$1`/`$9` 时被当作正则捕获组破坏结果或抛异常的问题。
+  - `XmlUtil` 统一路径解析：Windows 下 `/`、`~/` 仍按站点虚拟路径映射，Linux/macOS 下 `/...` 按真实绝对路径处理；`CreateXmlFile` 裸文件名不再因 `Directory.CreateDirectory("")` 抛 `ArgumentException`。
+  - `StringUtil.ReplaceFirst` 改为字面量查找替换，修复 `"."` 等正则元字符把首字符误替换的问题；`UserConfigUtil.SetValue` 对缺 `key`/`value` 属性的 `<add>` 节点不再抛 NRE，键名比较改 `OrdinalIgnoreCase`。
+  - `BaseLogonLogManager` / `BaseUserLogonManager` 的 3 处 `Task.Run` 补异常兜底并记录日志；`BaseUserManager.Manual.Logon` 密码比较改 `StringComparison.OrdinalIgnoreCase`。
+  - `ZipUtil` 分段解析跳过目录时兼容 `/` 分隔符；`MemoryUtil.SearchByRegex` 正则加 1 秒超时；`SmsUtil.Aliyun.MySign` 与 `ExcelUtil` 的 `throw ex;` 改 `throw;` 并补 `using` 释放文件流。
+  - `TraceabilityUtil.UnMixup` 空串/`null` 改抛 `ArgumentException`；`ListUtil.ListToDataTable` 跳过索引器属性；`CalculateExpression.Calculate` 限制递归深度避免 `StackOverflowException`；`CsvUtil.ExportCsv` 不再修改调用方传入的 `fieldList` 字典。
 
 ## [1.2.2026.918] - 2026-09-18
 

@@ -177,10 +177,13 @@ namespace DotNet.Util
             var result = fieldName;
             if (!string.IsNullOrWhiteSpace(fieldName) && !string.IsNullOrWhiteSpace(fieldDelimiter))
             {
-                var reg = new Regex(fieldDelimiter);
-                if (reg.IsMatch(fieldName))
+                // 修复 R14-5：fieldDelimiter 按字面量匹配；原 new Regex(fieldDelimiter) 会把 "." 等元字符当通配符，
+                // 例如 ReplaceFirst("a.b", ".", "-") 误替换首字符 'a' 得到 "-.b"
+                var index = fieldName.IndexOf(fieldDelimiter, StringComparison.Ordinal);
+                if (index >= 0)
                 {
-                    result = reg.Replace(fieldName, replacement, 1);
+                    result = fieldName.Substring(0, index) + (replacement ?? string.Empty)
+                             + fieldName.Substring(index + fieldDelimiter.Length);
                 }
             }
             return result;

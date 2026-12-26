@@ -321,7 +321,18 @@ namespace DotNet.Business
             {
                 // 抛出一个线程，现在主库的性能有问题，临时屏蔽一下
                 //修复：new Thread 每次调用创建新线程（高并发线程风暴），改用线程池 Task.Run
-                System.Threading.Tasks.Task.Run(() => AddLogTaskByBaseUserInfo(new Tuple<string, BaseUserInfo, string, string, string, string>(systemCode, userInfo, ipAddress, ipAddressName, macAddress, loginStatus)));
+                //修复 R14-6：Task.Run 内异常必须有兜底，否则后台写日志失败被静默吞掉
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try
+                    {
+                        AddLogTaskByBaseUserInfo(new Tuple<string, BaseUserInfo, string, string, string, string>(systemCode, userInfo, ipAddress, ipAddressName, macAddress, loginStatus));
+                    }
+                    catch (Exception ex)
+                    {
+                        LogUtil.WriteException(ex, "BaseLogonLogManager.AddLog failed");
+                    }
+                });
             }
         }
 
@@ -543,7 +554,18 @@ namespace DotNet.Business
             {
                 // 抛出一个线程
                 //修复：new Thread 每次调用创建新线程（高并发线程风暴），改用线程池 Task.Run
-                System.Threading.Tasks.Task.Run(() => AddLogTask(new Tuple<string, string, string, string, string, string, string, Tuple<string>>(systemCode, userId, userName, nickName, ipAddress, ipAddressName, macAddress, new Tuple<string>(loginStatus))));
+                //修复 R14-6：后台任务异常兜底并记录日志
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try
+                    {
+                        AddLogTask(new Tuple<string, string, string, string, string, string, string, Tuple<string>>(systemCode, userId, userName, nickName, ipAddress, ipAddressName, macAddress, new Tuple<string>(loginStatus)));
+                    }
+                    catch (Exception ex)
+                    {
+                        LogUtil.WriteException(ex, "BaseLogonLogManager.AddLog failed");
+                    }
+                });
             }
         }
 

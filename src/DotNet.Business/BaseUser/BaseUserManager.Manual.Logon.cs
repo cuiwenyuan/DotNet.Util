@@ -1408,7 +1408,8 @@ namespace DotNet.Business
                                 {
                                     errorMark = 202;
                                     // 再判断用户的密码与输入的是否相同
-                                    userPasswordOk = userLogonEntity.UserPassword.ToUpper().Equals(password.ToUpper());
+                                    // 修复 R14-7：避免区域性大小写折叠（如 tr-TR 下 i/İ 等价）导致不同密码被判相等
+                                    userPasswordOk = string.Equals(userLogonEntity.UserPassword, password, StringComparison.OrdinalIgnoreCase);
                                 }
                             }
                             // 用户的密码不相等

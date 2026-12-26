@@ -478,7 +478,10 @@ namespace DotNet.Util
         /// </summary>
         public static string ReplaceString(string sourceString, string searchString, string replaceString, bool isCaseInsensetive)
         {
-            return Regex.Replace(sourceString, Regex.Escape(searchString), replaceString, isCaseInsensetive ? RegexOptions.IgnoreCase : RegexOptions.None);
+            // 修复 R14-3：replaceString 含 '$' 时会被当作正则捕获组引用（如 "$9" 直接抛 ArgumentException），
+            // 改用 MatchEvaluator 返回字面量，并加 1 秒超时防止 ReDoS
+            return Regex.Replace(sourceString, Regex.Escape(searchString), _ => replaceString,
+                isCaseInsensetive ? RegexOptions.IgnoreCase : RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>

@@ -49,6 +49,9 @@ namespace DotNet.Util
     {
         private readonly string _text;
         private int _pos;
+        // 修复 R14-14：限制递归下降深度，避免超长括号/一元符号链触发不可恢复的 StackOverflowException
+        private const int MaxDepth = 128;
+        private int _depth;
 
         public ExpressionParser(string text)
         {
@@ -125,26 +128,37 @@ namespace DotNet.Util
 
         private double ParseUnary()
         {
-            SkipWhitespace();
-            if (_pos < _text.Length && (_text[_pos] == '-' || _text[_pos] == '+'))
+            if (++_depth > MaxDepth)
             {
-                var sign = _text[_pos] == '-' ? -1 : 1;
-                _pos++;
-                return sign * ParseUnary();
+                throw new ArgumentException("表达式嵌套层数过多");
             }
-            if (_pos < _text.Length && _text[_pos] == '(')
+            try
             {
-                _pos++;
-                var value = ParseAdditive();
                 SkipWhitespace();
-                if (_pos >= _text.Length || _text[_pos] != ')')
+                if (_pos < _text.Length && (_text[_pos] == '-' || _text[_pos] == '+'))
                 {
-                    throw new ArgumentException(Msg.Get("Exception.BracketMismatch"));
+                    var sign = _text[_pos] == '-' ? -1 : 1;
+                    _pos++;
+                    return sign * ParseUnary();
                 }
-                _pos++;
-                return value;
+                if (_pos < _text.Length && _text[_pos] == '(')
+                {
+                    _pos++;
+                    var value = ParseAdditive();
+                    SkipWhitespace();
+                    if (_pos >= _text.Length || _text[_pos] != ')')
+                    {
+                        throw new ArgumentException(Msg.Get("Exception.BracketMismatch"));
+                    }
+                    _pos++;
+                    return value;
+                }
+                return ParseNumber();
             }
-            return ParseNumber();
+            finally
+            {
+                _depth--;
+            }
         }
 
         private double ParseNumber()

@@ -138,6 +138,8 @@ namespace DotNet.Util
 
             if (dt != null && fieldList != null)
             {
+                // 修复 R14-15：在原字典副本上过滤，避免导出 CSV 修改调用方传入的 fieldList
+                fieldList = new Dictionary<string, string>(fieldList, fieldList.Comparer);
                 var keys = fieldList.Keys.ToArray();
                 for (var i = 0; i < keys.Length; i++)
                 {

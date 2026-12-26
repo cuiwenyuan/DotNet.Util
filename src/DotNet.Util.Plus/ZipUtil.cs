@@ -67,7 +67,8 @@ namespace DotNet.Util
                 {
                     foreach (var skipFolder in skipFolders)
                     {
-                        var subFolders = StringUtil.Split(file, "\\");
+                        // 修复 R14-9：统一正反斜杠后再分段，兼容 Linux 路径分隔符
+                        var subFolders = StringUtil.Split(file.Replace('/', '\\'), "\\");
                         foreach (var subFolder in subFolders)
                         {
                             if (subFolder.Equals(skipFolder, StringComparison.OrdinalIgnoreCase))

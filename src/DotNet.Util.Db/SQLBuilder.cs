@@ -516,9 +516,14 @@ namespace DotNet.Util
                 _whereSql.Append(" AND ");
             }
 
-            if (whereSql.TrimStart().StartsWith("AND", StringComparison.OrdinalIgnoreCase))
+            // 修复 R14-1：仅在 "AND" 后跟空白或 '(' 时视为多余连接词并剥离；
+            // 原 StartsWith("AND") 会把 "ANDROID = 1" 截成 "ROID = 1"，静默生成错误 SQL
+            var trimmedWhere = whereSql.TrimStart();
+            if (trimmedWhere.Length > 3
+                && trimmedWhere.StartsWith("AND", StringComparison.OrdinalIgnoreCase)
+                && (char.IsWhiteSpace(trimmedWhere[3]) || trimmedWhere[3] == '('))
             {
-                _whereSql.Append(whereSql.CutStart("AND"));
+                _whereSql.Append(trimmedWhere.Substring(3).TrimStart());
             }
             else
             {

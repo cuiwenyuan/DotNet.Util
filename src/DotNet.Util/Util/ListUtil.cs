@@ -21,7 +21,9 @@ namespace DotNet.Util
         public static DataTable ListToDataTable<T>(List<T> list) where T : class
         {
             var dt = new DataTable(typeof(T).Name);
-            var props = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+            // 修复 R14-13：跳过索引器属性（如 this[int]），否则 GetValue 抛 TargetParameterCountException
+            var props = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(p => p.GetIndexParameters().Length == 0).ToArray();
 
             foreach (var prop in props)
             {

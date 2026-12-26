@@ -363,7 +363,8 @@ namespace DotNet.Util
                 {
                     RegexCache.Clear();
                 }
-                return new Regex(p, RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.IgnoreCase);
+                // 修复 R14-10：与 RedisUtil.RemoveByRegex 一致加 1 秒超时，避免动态 pattern 长时间阻塞
+                return new Regex(p, RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             });
             var l = cacheKeys.Where(k => regex.IsMatch(k)).ToList();
             return l.AsReadOnly();

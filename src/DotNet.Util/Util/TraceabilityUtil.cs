@@ -97,6 +97,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static long UnMixup(string code, string key = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
         {
+            // 修复 R14-12：空串会让 s % len 触发 DivideByZeroException，null 触发 NRE；改为显式参数异常
+            if (string.IsNullOrEmpty(code))
+            {
+                throw new ArgumentException("混淆字符串不能为空", nameof(code));
+            }
             var s = 0;
             foreach (var c in code)
             {

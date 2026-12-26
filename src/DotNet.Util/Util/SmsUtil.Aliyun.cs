@@ -230,7 +230,8 @@ namespace DotNet.Util
             catch (Exception ex)
             {
                 LogUtil.WriteException(ex);
-                throw ex;
+                // 修复 R14-11：throw; 保留原始异常堆栈，原 throw ex; 会重置堆栈
+                throw;
             }
         }
         #endregion

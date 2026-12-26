@@ -80,6 +80,30 @@ namespace DotNet.Util
             return new PhysicalFileProvider(AppContext.BaseDirectory);
         }
 #endif
+        /// <summary>
+        /// 解析文件路径：Windows 下以 "/" 或 "~/" 开头的是站点虚拟路径，映射到物理路径；
+        /// Linux/macOS 下 "/..." 是真实绝对路径，不再误当虚拟路径（修复 R14-4）。
+        /// </summary>
+        private static string ResolvePath(string filePath)
+        {
+            if (filePath.IsNullOrEmpty() || !IsWebVirtualPath(filePath)) return filePath;
+#if NET462_OR_GREATER
+            return System.Web.HttpContext.Current.Server.MapPath(filePath);
+#else
+            return ResolveFileProvider().GetFileInfo(filePath).PhysicalPath;
+#endif
+        }
+
+        private static bool IsWebVirtualPath(string filePath)
+        {
+            var isWindows = Path.DirectorySeparatorChar == '\\';
+            if (isWindows && (filePath.StartsWith("/", StringComparison.Ordinal) || filePath.StartsWith("~/", StringComparison.Ordinal)))
+            {
+                return true;
+            }
+            return !Path.IsPathRooted(filePath) && filePath.Contains("/");
+        }
+
         #region 增、删、改操作==============================================
 
         /// <summary>
@@ -93,16 +117,7 @@ namespace DotNet.Util
         {
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     var doc = LoadXmlDocumentSecure(filePath);
@@ -133,15 +148,7 @@ namespace DotNet.Util
         {
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     var doc = LoadXmlDocumentSecure(toFilePath);
@@ -179,15 +186,7 @@ namespace DotNet.Util
         {
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     var doc = LoadXmlDocumentSecure(filePath);
@@ -215,15 +214,7 @@ namespace DotNet.Util
         {
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     return LoadXmlDocumentSecure(filePath);
@@ -280,15 +271,7 @@ namespace DotNet.Util
             var result = string.Empty;
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -323,15 +306,7 @@ namespace DotNet.Util
             var result = overwrite;
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
 
                 if (File.Exists(filePath))
                 {
@@ -342,8 +317,9 @@ namespace DotNet.Util
                 }
                 else
                 {
+                    // 修复 R14-4：裸文件名时 Path.GetDirectoryName 返回 ""，Directory.CreateDirectory("") 会抛 ArgumentException
                     var path = Path.GetDirectoryName(filePath);
-                    if (!Directory.Exists(path))
+                    if (!path.IsNullOrEmpty() && !Directory.Exists(path))
                     {
                         Directory.CreateDirectory(path);
                     }
@@ -380,15 +356,7 @@ namespace DotNet.Util
             var value = string.Empty;
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     var doc = LoadXmlDocumentSecure(filePath);
@@ -439,15 +407,7 @@ namespace DotNet.Util
         {
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     var doc = LoadXmlDocumentSecure(filePath);
@@ -523,15 +483,7 @@ namespace DotNet.Util
         {
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     var doc = LoadXmlDocumentSecure(filePath);
@@ -595,15 +547,7 @@ namespace DotNet.Util
         {
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    var fileProvider = ResolveFileProvider();
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     var doc = LoadXmlDocumentSecure(filePath);
@@ -654,15 +598,7 @@ namespace DotNet.Util
         {
             if (!filePath.IsNullOrEmpty())
             {
-                if (!filePath.Contains(@":\") && filePath.Contains(@"/"))
-                {
-#if NET462_OR_GREATER
-                    filePath = System.Web.HttpContext.Current.Server.MapPath(filePath);
-#else
-                    IFileProvider fileProvider = new PhysicalFileProvider(AppContext.BaseDirectory);
-                    filePath = fileProvider.GetFileInfo(filePath).PhysicalPath;
-#endif
-                }
+                filePath = ResolvePath(filePath);
                 try
                 {
                     var doc = LoadXmlDocumentSecure(filePath);

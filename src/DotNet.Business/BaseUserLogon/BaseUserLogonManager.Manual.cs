@@ -985,7 +985,18 @@ namespace DotNet.Business
             //UpdateVisitTimeTask(userLogonEntity, openId, createOpenId);
             // 抛出一个线程
             //修复：new Thread 每次调用创建新线程（高并发线程风暴），改用线程池 Task.Run
-            System.Threading.Tasks.Task.Run(() => UpdateVisitTimeTask(new Tuple<BaseUserLogonEntity, string, bool>(userLogonEntity, openId, createOpenId)));
+            //修复 R14-6：后台任务异常兜底并记录日志，避免静默丢失
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    UpdateVisitTimeTask(new Tuple<BaseUserLogonEntity, string, bool>(userLogonEntity, openId, createOpenId));
+                }
+                catch (Exception ex)
+                {
+                    LogUtil.WriteException(ex, "BaseUserLogonManager.UpdateVisitTime failed");
+                }
+            });
 
             return openId;
         }
