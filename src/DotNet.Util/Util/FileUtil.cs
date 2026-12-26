@@ -4,6 +4,7 @@
 
 using System;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -103,26 +104,26 @@ namespace DotNet.Util
             var result = string.Empty;
             if (fileSize < 1024)
             {
-                result = fileSize.ToString("F1") + "Byte";
+                result = fileSize.ToString("F1", CultureInfo.InvariantCulture) + "Byte";
             }
             else
             {
                 fileSize = fileSize / 1024;
                 if (fileSize < 1024)
                 {
-                    result = fileSize.ToString("F1") + "KB";
+                    result = fileSize.ToString("F1", CultureInfo.InvariantCulture) + "KB";
                 }
                 else
                 {
                     fileSize = fileSize / 1024;
                     if (fileSize < 1024)
                     {
-                        result = fileSize.ToString("F1") + "M";
+                        result = fileSize.ToString("F1", CultureInfo.InvariantCulture) + "M";
                     }
                     else
                     {
                         fileSize = fileSize / 1024;
-                        result = fileSize.ToString("F1") + "GB";
+                        result = fileSize.ToString("F1", CultureInfo.InvariantCulture) + "GB";
                     }
                 }
             }
@@ -457,11 +458,11 @@ namespace DotNet.Util
                 var temp = number / current;
                 if (temp < 1)
                 {
-                    return (number / last).ToString("n2") + Suffixes[i];
+                    return (number / last).ToString("n2", CultureInfo.InvariantCulture) + Suffixes[i];
                 }
                 last = current;
             }
-            return number.ToString();
+            return number.ToString(CultureInfo.InvariantCulture);
         }
 
         #endregion
@@ -488,7 +489,12 @@ namespace DotNet.Util
         public static string GetMimeType(string extension)
         {
             var mime = string.Empty;
-            extension = extension.ToLower();
+            if (extension == null)
+            {
+                return mime;
+            }
+            // 修复 R15：ToLower 受 tr-TR 等区域性影响，改用 ToLowerInvariant
+            extension = extension.ToLowerInvariant();
             switch (extension)
             {
                 case ".avi": mime = "video/x-msvideo"; break;

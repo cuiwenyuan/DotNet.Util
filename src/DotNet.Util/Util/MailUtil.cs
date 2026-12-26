@@ -46,7 +46,13 @@ namespace DotNet.Util
             {
                 try
                 {
-                    if (BaseSystemInfo.MailServerSslEnabled && BaseSystemInfo.MailServerPort == 465)
+                    // 修复 R15-9：原条件在非 NET462_OR_GREATER 下分支为空但 result 仍被置 true，
+                    // .NET Core/5+ 在 SSL+465 端口时静默"发送成功"却什么都没发；现仅在 .NET Framework 下走遗留 CDO 通道，其余走 SmtpClient
+                    var useLegacySmtp = false;
+#if NET462_OR_GREATER
+                    useLegacySmtp = BaseSystemInfo.MailServerSslEnabled && BaseSystemInfo.MailServerPort == 465;
+#endif
+                    if (useLegacySmtp)
                     {
 #if NET462_OR_GREATER
                         var message = new System.Web.Mail.MailMessage();
@@ -106,7 +112,8 @@ namespace DotNet.Util
                     }
                     else
                     {
-                        var message = new MailMessage();
+                        using (var message = new MailMessage())
+                        {
                         //接收人邮箱地址
                         if (!to.Contains(",") && !to.Contains(";"))
                         {
@@ -196,14 +203,16 @@ namespace DotNet.Util
                         message.Subject = subject;
                         message.IsBodyHtml = isBodyHtml;
 
-                        var smtpClient = new SmtpClient(BaseSystemInfo.MailServer, BaseSystemInfo.MailServerPort)
+                        using (var smtpClient = new SmtpClient(BaseSystemInfo.MailServer, BaseSystemInfo.MailServerPort)
                         {
                             Credentials = new NetworkCredential(BaseSystemInfo.MailUserName, BaseSystemInfo.MailPassword),
                             //SSL设置
                             EnableSsl = BaseSystemInfo.MailServerSslEnabled
-                        };
-
-                        smtpClient.Send(message);
+                        })
+                        {
+                            smtpClient.Send(message);
+                        }
+                        }
                     }
 
                     result = true;
@@ -294,32 +303,36 @@ namespace DotNet.Util
             {
                 try
                 {
-                    var smtp = new SmtpClient();
-                    //邮箱的smtp地址
-                    smtp.Host = BaseSystemInfo.MailServer;
-                    //端口号
-                    smtp.Port = port;
-                    //构建发件人的身份凭据类
-                    smtp.Credentials = new NetworkCredential(BaseSystemInfo.MailUserName, BaseSystemInfo.MailPassword);
-                    //构建消息类
-                    var objMailMessage = new MailMessage();
-                    //设置优先级
-                    objMailMessage.Priority = MailPriority.High;
-                    //消息发送人
-                    objMailMessage.From = new MailAddress(BaseSystemInfo.MailUserName, "登录提醒", Encoding.UTF8);
-                    //收件人
-                    objMailMessage.To.Add(to);
-                    //标题
-                    objMailMessage.Subject = title.Trim();
-                    //标题字符编码
-                    objMailMessage.SubjectEncoding = Encoding.UTF8;
-                    //正文
-                    objMailMessage.Body = body.Trim();
-                    objMailMessage.IsBodyHtml = true;
-                    //内容字符编码
-                    objMailMessage.BodyEncoding = Encoding.UTF8;
-                    //发送
-                    smtp.Send(objMailMessage);
+                    using (var smtp = new SmtpClient())
+                    {
+                        //邮箱的smtp地址
+                        smtp.Host = BaseSystemInfo.MailServer;
+                        //端口号
+                        smtp.Port = port;
+                        //构建发件人的身份凭据类
+                        smtp.Credentials = new NetworkCredential(BaseSystemInfo.MailUserName, BaseSystemInfo.MailPassword);
+                        //构建消息类
+                        using (var objMailMessage = new MailMessage())
+                        {
+                            //设置优先级
+                            objMailMessage.Priority = MailPriority.High;
+                            //消息发送人
+                            objMailMessage.From = new MailAddress(BaseSystemInfo.MailUserName, "登录提醒", Encoding.UTF8);
+                            //收件人
+                            objMailMessage.To.Add(to);
+                            //标题
+                            objMailMessage.Subject = (title ?? string.Empty).Trim();
+                            //标题字符编码
+                            objMailMessage.SubjectEncoding = Encoding.UTF8;
+                            //正文
+                            objMailMessage.Body = (body ?? string.Empty).Trim();
+                            objMailMessage.IsBodyHtml = true;
+                            //内容字符编码
+                            objMailMessage.BodyEncoding = Encoding.UTF8;
+                            //发送
+                            smtp.Send(objMailMessage);
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {

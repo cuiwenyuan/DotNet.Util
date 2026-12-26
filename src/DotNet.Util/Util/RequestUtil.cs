@@ -18,10 +18,10 @@ namespace DotNet.Util
         #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
         // 模式串与 RegexOptions 与原实现逐字一致，匹配语义不变。
         private static readonly Regex IpFormatRegex =
-            new(@"^\d{1,3}[\.]\d{1,3}[\.]\d{1,3}[\.]\d{1,3}$", RegexOptions.IgnoreCase);
+            new(@"^\d{1,3}[\.]\d{1,3}[\.]\d{1,3}[\.]\d{1,3}$", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
         private static readonly Regex QueryPairRegex =
-            new(@"(^|&)?(\w+)=([^&]+)(&|$)?", RegexOptions.Compiled);
+            new(@"(^|&)?(\w+)=([^&]+)(&|$)?", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
         #endregion
 
         /// <summary>
@@ -76,7 +76,7 @@ namespace DotNet.Util
         public static bool IsBrowserGet()
         {
             string[] browserName = { "ie", "opera", "netscape", "mozilla", "konqueror", "firefox" };
-            var curBrowser = HttpContext.Current.Request.Browser.Type.ToLower();
+            var curBrowser = HttpContext.Current.Request.Browser.Type.ToLowerInvariant();
             foreach (var t in browserName)
             {
                 if (curBrowser.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0)
@@ -95,7 +95,7 @@ namespace DotNet.Util
                 return false;
 
             string[] searchEngine = { "google", "yahoo", "msn", "baidu", "sogou", "sohu", "sina", "163", "lycos", "tom", "yisou", "iask", "soso", "gougou", "zhongsou" };
-            var tmpReferrer = HttpContext.Current.Request.UrlReferrer.ToString().ToLower();
+            var tmpReferrer = HttpContext.Current.Request.UrlReferrer.ToString().ToLowerInvariant();
             for (var i = 0; i < searchEngine.Length; i++)
             {
                 if (tmpReferrer.IndexOf(searchEngine[i], StringComparison.OrdinalIgnoreCase) >= 0)
@@ -148,7 +148,7 @@ namespace DotNet.Util
         public static string GetPageName()
         {
             var urlArr = HttpContext.Current.Request.Url.AbsolutePath.Split('/');
-            return urlArr[urlArr.Length - 1].ToLower();
+            return urlArr[urlArr.Length - 1].ToLowerInvariant();
         }
 
         /// <summary>
@@ -506,7 +506,7 @@ namespace DotNet.Util
             var mc = QueryPairRegex.Matches(ps);
             foreach (Match m in mc)
             {
-                nvc.Add(m.Result("$2").ToLower(), m.Result("$3"));
+                nvc.Add(m.Result("$2").ToLowerInvariant(), m.Result("$3"));
             }
         }
     }

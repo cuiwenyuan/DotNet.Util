@@ -95,8 +95,10 @@ namespace DotNet.Util
             {
                 if (res != null && res.StatusCode == HttpStatusCode.OK)
                 {
-                    var sr = new StreamReader(res.GetResponseStream() ?? throw new InvalidOperationException(), Encoding.UTF8);
-                    result = sr.ReadToEnd();
+                    using (var sr = new StreamReader(res.GetResponseStream() ?? throw new InvalidOperationException(), Encoding.UTF8))
+                    {
+                        result = sr.ReadToEnd();
+                    }
                 }
             }
             return result;
@@ -124,16 +126,19 @@ namespace DotNet.Util
                 request.Method = "POST";
                 var data2 = Encoding.UTF8.GetBytes(data);
                 request.ContentLength = data2.Length;
-                var rs = request.GetRequestStream();
-                rs.Write(data2, 0, data2.Length);
-                rs.Close();
+                using (var rs = request.GetRequestStream())
+                {
+                    rs.Write(data2, 0, data2.Length);
+                }
                 
                 using (var res = request.GetResponse() as HttpWebResponse)
                 {
                     if (res != null && res.StatusCode == HttpStatusCode.OK)
                     {
-                        var sr = new StreamReader(res.GetResponseStream() ?? throw new InvalidOperationException(), Encoding.UTF8);
-                        result = sr.ReadToEnd();
+                        using (var sr = new StreamReader(res.GetResponseStream() ?? throw new InvalidOperationException(), Encoding.UTF8))
+                        {
+                            result = sr.ReadToEnd();
+                        }
                     }
                 }
             }
@@ -163,16 +168,19 @@ namespace DotNet.Util
                 request.Method = "POST";
                 var data2 = Encoding.UTF8.GetBytes(postData);
                 request.ContentLength = data2.Length;
-                var rs = request.GetRequestStream();
-                rs.Write(data2, 0, data2.Length);
-                rs.Close();
+                using (var rs = request.GetRequestStream())
+                {
+                    rs.Write(data2, 0, data2.Length);
+                }
                 
                 using (var res = request.GetResponse() as HttpWebResponse)
                 {
-                    if (res.StatusCode == HttpStatusCode.OK)
+                    if (res != null && res.StatusCode == HttpStatusCode.OK)
                     {
-                        var sr = new StreamReader(res.GetResponseStream(), Encoding.UTF8);
-                        result = sr.ReadToEnd();
+                        using (var sr = new StreamReader(res.GetResponseStream(), Encoding.UTF8))
+                        {
+                            result = sr.ReadToEnd();
+                        }
                     }
                 }
             }

@@ -125,10 +125,10 @@ namespace DotNet.Util
             foreach (var t in fieldName)
             {
                 //先判断是否是英文字母
-                if (Regex.IsMatch(t.ToString(), "[a-zA-Z]+"))
+                if (Regex.IsMatch(t.ToString(), "[a-zA-Z]+", RegexOptions.None, TimeSpan.FromSeconds(1)))
                 {
                     //再判断是否是小写
-                    if (Regex.IsMatch(t.ToString(), "[a-z]+"))
+                    if (Regex.IsMatch(t.ToString(), "[a-z]+", RegexOptions.None, TimeSpan.FromSeconds(1)))
                     {
                         result = false;
                         //立即跳出循环
@@ -151,10 +151,10 @@ namespace DotNet.Util
             foreach (var t in fieldName)
             {
                 //先判断是否是英文字母
-                if (Regex.IsMatch(t.ToString(), "[a-zA-Z]+"))
+                if (Regex.IsMatch(t.ToString(), "[a-zA-Z]+", RegexOptions.None, TimeSpan.FromSeconds(1)))
                 {
                     //再判断是否是大写
-                    if (Regex.IsMatch(t.ToString(), "[A-Z]+"))
+                    if (Regex.IsMatch(t.ToString(), "[A-Z]+", RegexOptions.None, TimeSpan.FromSeconds(1)))
                     {
                         result = false;
                         //立即跳出循环

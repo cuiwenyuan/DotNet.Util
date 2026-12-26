@@ -65,9 +65,11 @@ namespace DotNet.Util
 
                 token = doc.SelectSingleNode(@"Root/Access_Token")?.InnerText;
                 var expirationTimeString = doc.SelectSingleNode(@"Root/Access_ExpirationTime")?.InnerText;
-                if (ValidateUtil.IsDateTime(expirationTimeString))
+                // 修复 R15-6：配合写入格式改为 "yyyy-MM-dd HH:mm:ss.fff"，按 InvariantCulture 解析过期时间；
+                // 原写入格式 "yyyy-MM-dd HH:mm:ss:ffff" 无法被任何日期解析器识别，导致 token 每次都被判过期
+                if (DateTime.TryParse(expirationTimeString, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedExpirationTime))
                 {
-                    expirationTime = expirationTimeString.ToDateTime();
+                    expirationTime = parsedExpirationTime;
                 }
 
                 if (!apiKey.IsNullOrEmpty() && !secretKey.IsNullOrEmpty() && (token.IsNullOrEmpty() || DateTime.Now > expirationTime))
@@ -96,7 +98,8 @@ namespace DotNet.Util
 
                         doc.SelectSingleNode(@"Root/Access_Token").InnerText = model.access_token;
                         expirationTime = expirationTime.AddSeconds(int.TryParse(model.expires_in, out var expiresIn) ? expiresIn : 2592000);
-                        doc.SelectSingleNode(@"Root/Access_ExpirationTime").InnerText = expirationTime.ToString("yyyy-MM-dd HH:mm:ss:ffff");
+                        // 修复 R15-6：原格式秒与毫秒之间用冒号（"HH:mm:ss:ffff"）不可解析，改为标准的 "." 分隔并固定区域性
+                        doc.SelectSingleNode(@"Root/Access_ExpirationTime").InnerText = expirationTime.ToString("yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture);
                         doc.Save(filePath);
                         token = model.access_token;
                     }
@@ -128,13 +131,18 @@ namespace DotNet.Util
             var str = "image=" + HttpUtility.UrlEncode(base64);
             var buffer = encoding.GetBytes(str);
             request.ContentLength = buffer.Length;
-            request.GetRequestStream().Write(buffer, 0, buffer.Length);
-            var response = (HttpWebResponse)request.GetResponse();
-            var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8);
-            var result = reader.ReadToEnd();
-            Console.WriteLine(Msg.Get("Console.OcrGeneral"));
-            Console.WriteLine(result);
-            return result;
+            using (var requestStream = request.GetRequestStream())
+            {
+                requestStream.Write(buffer, 0, buffer.Length);
+            }
+            using (var response = (HttpWebResponse)request.GetResponse())
+            using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+            {
+                var result = reader.ReadToEnd();
+                Console.WriteLine(Msg.Get("Console.OcrGeneral"));
+                Console.WriteLine(result);
+                return result;
+            }
         }
 
         /// <summary>
@@ -155,13 +163,18 @@ namespace DotNet.Util
             var str = "image=" + HttpUtility.UrlEncode(base64);
             var buffer = encoding.GetBytes(str);
             request.ContentLength = buffer.Length;
-            request.GetRequestStream().Write(buffer, 0, buffer.Length);
-            var response = (HttpWebResponse)request.GetResponse();
-            var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8);
-            var result = reader.ReadToEnd();
-            //Console.WriteLine("通用文字识别（高精度版）:");
-            //Console.WriteLine(result);
-            return result;
+            using (var requestStream = request.GetRequestStream())
+            {
+                requestStream.Write(buffer, 0, buffer.Length);
+            }
+            using (var response = (HttpWebResponse)request.GetResponse())
+            using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+            {
+                var result = reader.ReadToEnd();
+                //Console.WriteLine("通用文字识别（高精度版）:");
+                //Console.WriteLine(result);
+                return result;
+            }
         }
         /// <summary>
         /// 获取文件Base64
@@ -170,20 +183,20 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string GetFileBase64(string filePath)
         {
-            var fs = new FileStream(filePath, FileMode.Open);
-            var bytes = new byte[fs.Length];
-            // 修复：Stream.Read 不保证一次读满缓冲区，循环读取直到读满或到达文件尾
-            var baiduBytesRead = 0;
-            while (baiduBytesRead < bytes.Length)
+            using (var fs = new FileStream(filePath, FileMode.Open))
             {
-                var n = fs.Read(bytes, baiduBytesRead, bytes.Length - baiduBytesRead);
-                if (n == 0) break;
-                baiduBytesRead += n;
+                var bytes = new byte[fs.Length];
+                // 修复：Stream.Read 不保证一次读满缓冲区，循环读取直到读满或到达文件尾
+                var baiduBytesRead = 0;
+                while (baiduBytesRead < bytes.Length)
+                {
+                    var n = fs.Read(bytes, baiduBytesRead, bytes.Length - baiduBytesRead);
+                    if (n == 0) break;
+                    baiduBytesRead += n;
+                }
+                // 转Base64
+                return Convert.ToBase64String(bytes);
             }
-            // 转Base64
-            var baser64 = Convert.ToBase64String(bytes);
-            fs.Close();
-            return baser64;
         }
 
         /// <summary>  

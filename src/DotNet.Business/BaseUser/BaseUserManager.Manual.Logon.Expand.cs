@@ -155,7 +155,7 @@ namespace DotNet.Business
             {
                 return 0;
             }
-            var mc = Regex.Matches(str, cp);
+            var mc = Regex.Matches(str, cp, RegexOptions.None, TimeSpan.FromSeconds(1));
             return mc.Count;
         }
         #endregion

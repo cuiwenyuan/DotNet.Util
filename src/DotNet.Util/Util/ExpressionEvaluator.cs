@@ -19,7 +19,7 @@ namespace DotNet.Util
         public static object Calculate(string expression)
         {
             // 安全校验：仅允许数字、四则运算符、括号和小数点，防止注入任意字符
-            if (string.IsNullOrWhiteSpace(expression) || !Regex.IsMatch(expression, @"^[0-9+\-*/(). ]+$"))
+            if (string.IsNullOrWhiteSpace(expression) || !Regex.IsMatch(expression, @"^[0-9+\-*/(). ]+$", RegexOptions.None, TimeSpan.FromSeconds(1)))
             {
                 throw new ArgumentException(Msg.Get("Exception.ExpressionIllegalChar"));
             }

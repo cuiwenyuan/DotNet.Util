@@ -129,9 +129,11 @@ namespace DotNet.Util
 
                 token = doc.SelectSingleNode(@"Root/Access_Token")?.InnerText;
                 var expirationTimeString = doc.SelectSingleNode(@"Root/Access_ExpirationTime")?.InnerText;
-                if (ValidateUtil.IsDateTime(expirationTimeString))
+                // 修复 R15-6：配合写入格式改为 "yyyy-MM-dd HH:mm:ss.fff"，按 InvariantCulture 解析过期时间；
+                // 原写入格式 "yyyy-MM-dd HH:mm:ss:ffff" 无法解析，导致每次调用都重新请求 token（会耗尽每日 2000 次配额）
+                if (DateTime.TryParse(expirationTimeString, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedExpirationTime))
                 {
-                    expirationTime = Convert.ToDateTime(expirationTimeString);
+                    expirationTime = parsedExpirationTime;
                 }
 
                 if (!appid.IsNullOrEmpty() && !secret.IsNullOrEmpty() && (token.IsNullOrEmpty() || DateTime.Now > expirationTime))
@@ -148,7 +150,8 @@ namespace DotNet.Util
 
                     doc.SelectSingleNode(@"Root/Access_Token").InnerText = model.access_token;
                     expirationTime = expirationTime.AddSeconds(int.TryParse(model.expires_in, out var expiresIn) ? expiresIn : 7200);
-                    doc.SelectSingleNode(@"Root/Access_ExpirationTime").InnerText = expirationTime.ToString("yyyy-MM-dd HH:mm:ss:ffff");
+                    // 修复 R15-6：原格式秒与毫秒之间用冒号（"HH:mm:ss:ffff"）不可解析，改为标准的 "." 分隔并固定区域性
+                    doc.SelectSingleNode(@"Root/Access_ExpirationTime").InnerText = expirationTime.ToString("yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture);
                     doc.Save(filePath);
                     token = model.access_token;
                 }
@@ -171,61 +174,53 @@ namespace DotNet.Util
             var result = string.Empty;
             try
             {
-                HttpContent httpContent = new StringContent(jsonString);
-                httpContent.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-
-                //注意大量并发的时候不能释放资源的问题
-                using (var httpClient = new HttpClient())
+                using (var httpContent = new StringContent(jsonString))
                 {
-                    //停止使用using，使用HttpClientFactory
-                    //var httpClient = HttpClientFactory2.GetHttpClient();
+                    httpContent.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
-                    httpClient.PostAsync(requestUri, httpContent).ContinueWith(
-                       (requestTask) =>
-                       {
-                           var response = requestTask.GetAwaiter().GetResult();
+                    // 修复 R15-20：原实现 HttpClient.PostAsync(...).ContinueWith(...).Wait(5000) 超时后会先释放 HttpClient，
+                    // 回调里继续访问已被释放的响应；且超时/异常时 result 恒为空。改为同步调用并同步释放响应。
+                    using (var httpClient = new HttpClient())
+                    using (var response = httpClient.PostAsync(requestUri, httpContent).ConfigureAwait(false).GetAwaiter().GetResult())
+                    {
+                        response.EnsureSuccessStatusCode();
 
-                           response.EnsureSuccessStatusCode();
+                        var contentType = response.Content.Headers.ContentType;
+                        if (contentType != null && contentType.CharSet.IsNullOrEmpty())
+                        {
+                            contentType.CharSet = "utf-8";
+                        }
+                        var data = response.Content.ReadAsByteArrayAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+                        LogUtil.WriteLog(data.LongLength.ToString(), "QRCode");
 
-                           var contentType = response.Content.Headers.ContentType;
-                           if (contentType.CharSet.IsNullOrEmpty())
-                           {
-                               contentType.CharSet = "utf-8";
-                           }
-                           LogUtil.WriteLog(response.Content.ReadAsByteArrayAsync().ConfigureAwait(false).GetAwaiter().GetResult().LongLength.ToString(), "QRCode");
+                        var fileName = string.Empty;
 
-                           var data = response.Content.ReadAsByteArrayAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+                        //会出现113个字节的内容，所以放大十倍
+                        if (data.Length > 1130)
+                        {
+                            fileName = Guid.NewGuid().ToString("D") + ".jpg";
+                            // 修复 R15-20：原路径硬编码 "\QRCode\"，Linux 下会生成带反斜杠的非法文件名
+                            var filePath = PathHelper.CombinePath(AppDomain.CurrentDomain.BaseDirectory, "QRCode", fileName);
 
-                           var fileName = string.Empty;
+                            var folder = Path.GetDirectoryName(filePath);
+                            if (!Directory.Exists(folder))
+                            {
+                                Directory.CreateDirectory(folder);
+                            }
 
-                           //会出现113个字节的内容，所以放大十倍
-                           if (data.Length > 1130)
-                           {
-                               fileName = Guid.NewGuid().ToString("D") + ".jpg";
-                               var filePath = string.Format(@"{0}\QRCode\" + fileName, AppDomain.CurrentDomain.BaseDirectory);
-                               //var filePath = string.Format(@"{0}\QRCode\" + fileName, AppDomain.CurrentDomain.SetupInformation.ApplicationBase);
+                            using (var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write))
+                            {
+                                fs.Write(data, 0, data.Length);
+                                fs.Flush();
+                            }
 
-                               var folder = Path.GetDirectoryName(filePath);
-                               if (!Directory.Exists(folder))
-                               {
-                                   Directory.CreateDirectory(folder);
-                               }
-
-                               using (var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write))
-                               {
-                                   fs.Write(data, 0, data.Length);
-                                   fs.Flush();
-                                   fs.Close();
-                               }
-
-                               result = "/QRCode/" + fileName;
-                           }
-                           else
-                           {
-                               LogUtil.WriteLog(Encoding.UTF8.GetString(data), "QRCode");
-                           }
-
-                       }).Wait(5000);
+                            result = "/QRCode/" + fileName;
+                        }
+                        else
+                        {
+                            LogUtil.WriteLog(Encoding.UTF8.GetString(data), "QRCode");
+                        }
+                    }
                 }
             }
             catch (Exception ex)

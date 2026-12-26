@@ -86,10 +86,16 @@ namespace DotNet.Util
         public override string GetDbDateTime()
         {
             var commandText = "SELECT " + GetDbNow();
+            // 修复 R15-8：补 try/finally，保证执行异常时连接也会关闭（与其他 Provider 一致）
             Open();
-            var dateTime = ExecuteScalar(commandText, null, CommandType.Text).ToString();
-            Close();
-            return dateTime;
+            try
+            {
+                return ExecuteScalar(commandText, null, CommandType.Text)?.ToString() ?? string.Empty;
+            }
+            finally
+            {
+                Close();
+            }
         }
         #endregion
 

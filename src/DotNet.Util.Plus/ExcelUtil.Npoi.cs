@@ -46,6 +46,11 @@ namespace DotNet.Util
 
                 //表头  
                 var header = sheet.GetRow(sheet.FirstRowNum);
+                if (header == null)
+                {
+                    // 修复 R15-11：空表/第一行为空时 header 为 null，原实现 header.LastCellNum 抛 NRE
+                    return dt;
+                }
                 var columns = new List<int>();
                 for (var i = 0; i < header.LastCellNum; i++)
                 {
@@ -64,11 +69,17 @@ namespace DotNet.Util
                 //数据  
                 for (var i = sheet.FirstRowNum + 1; i <= sheet.LastRowNum; i++)
                 {
+                    // 修复 R15-11：空行 sheet.GetRow(i) 返回 null，原实现 .GetCell 抛 NRE
+                    var row = sheet.GetRow(i);
+                    if (row == null)
+                    {
+                        continue;
+                    }
                     var dr = dt.NewRow();
                     var hasValue = false;
                     foreach (var j in columns)
                     {
-                        dr[j] = GetValueType(sheet.GetRow(i).GetCell(j));
+                        dr[j] = GetValueType(row.GetCell(j));
                         if (dr[j] != null && dr[j].ToString() != string.Empty)
                         {
                             hasValue = true;
@@ -165,6 +176,17 @@ namespace DotNet.Util
                 case CellType.Error: //ERROR:  
                     return cell.ErrorCellValue;
                 case CellType.Formula: //FORMULA:  
+                    switch (cell.CachedFormulaResultType)
+                    {
+                        case CellType.Boolean:
+                            return cell.BooleanCellValue;
+                        case CellType.Numeric:
+                            return cell.NumericCellValue;
+                        case CellType.String:
+                            return cell.StringCellValue;
+                        default:
+                            return "=" + cell.CellFormula;
+                    }
                 default:
                     return "=" + cell.CellFormula;
             }
@@ -405,12 +427,26 @@ namespace DotNet.Util
                     break;
 
                 case CellType.Boolean:
+                    sourceValue = sourceCell.BooleanCellValue;
                     break;
 
                 case CellType.Error:
                     break;
 
                 case CellType.Formula:
+                    // 修复 R15-4：公式单元格原实现直接跳过，sourceValue 为 null，所有类型都取默认值
+                    switch (sourceCell.CachedFormulaResultType)
+                    {
+                        case CellType.Boolean:
+                            sourceValue = sourceCell.BooleanCellValue;
+                            break;
+                        case CellType.Numeric:
+                            sourceValue = sourceCell.NumericCellValue;
+                            break;
+                        case CellType.String:
+                            sourceValue = sourceCell.StringCellValue;
+                            break;
+                    }
                     break;
 
                 case CellType.Numeric:
@@ -436,23 +472,52 @@ namespace DotNet.Util
                 case "INT":
                 case "INT16":
                 case "INT32":
-                    if (sourceValue != null) rs = (int)Convert.ChangeType(sourceCell.NumericCellValue.ToString(CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
-                    break;
                 case "FLOAT":
                 case "SINGLE":
-                    if (sourceValue != null) rs = (float)Convert.ChangeType(sourceCell.NumericCellValue.ToString(CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
-                    break;
                 case "DECIMAL":
-                    if (sourceValue != null) rs = (decimal)Convert.ChangeType(sourceCell.NumericCellValue.ToString(CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
+                    // 修复 R15-4：原实现无论单元格类型都取 sourceCell.NumericCellValue，
+                    // 文本单元格（如 "123"）访问 NumericCellValue 会抛 InvalidOperationException；
+                    // 改为用已提取的 sourceValue（数值单元格仍是 double，按 InvariantCulture 转字符串）
+                    if (sourceValue != null)
+                    {
+                        rs = Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
+                    }
                     break;
                 case "DATE":
                 case "DATETIME":
-                    //rs = sourceCell.DateCellValue;
-                    if (sourceValue != null) rs = (DateTime)Convert.ChangeType(sourceCell.ToString(), distanceType, CultureInfo.InvariantCulture);
+                    // 修复 R15-4：原实现 Convert.ChangeType(sourceCell.ToString(), DateTime) 对日期格式的数字单元格必抛 FormatException，
+                    // 且 sourceCell.ToString() 依赖当前区域性（如 "26-12月-2026"）
+                    if (sourceValue != null)
+                    {
+                        var isDateFormatted = (sourceCell.CellType == CellType.Numeric || sourceCell.CellType == CellType.Formula)
+                            && NPOI.SS.UserModel.DateUtil.IsCellDateFormatted(sourceCell);
+                        if (isDateFormatted)
+                        {
+                            rs = sourceCell.DateCellValue;
+                        }
+                        else if (sourceCell.CellType == CellType.Numeric || sourceCell.CellType == CellType.Formula)
+                        {
+                            // 数字单元格未设置日期格式：按 Excel 序列日期无法可靠解析，保持抛出以便调用方记录行错误
+                            rs = (DateTime)Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
+                        }
+                        else if (DateTime.TryParse(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate))
+                        {
+                            rs = parsedDate;
+                        }
+                        else
+                        {
+                            rs = (DateTime)Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
+                        }
+                    }
                     break;
                 case "GUID":
-                    rs = (Guid)Convert.ChangeType(sourceCell.NumericCellValue.ToString(CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
-                    return rs;
+                    // 修复 R15-4：Convert.ChangeType 不支持 Guid，原实现任何 GUID 属性都会抛 InvalidCastException；
+                    // 且原实现从 NumericCellValue 取值，文本单元格必抛 InvalidOperationException
+                    if (sourceValue != null && Guid.TryParse(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), out var guidValue))
+                    {
+                        rs = guidValue;
+                    }
+                    break;
             }
             return rs;
         }

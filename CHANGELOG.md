@@ -86,6 +86,20 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - `BaseLogonLogManager` / `BaseUserLogonManager` 的 3 处 `Task.Run` 补异常兜底并记录日志；`BaseUserManager.Manual.Logon` 密码比较改 `StringComparison.OrdinalIgnoreCase`。
   - `ZipUtil` 分段解析跳过目录时兼容 `/` 分隔符；`MemoryUtil.SearchByRegex` 正则加 1 秒超时；`SmsUtil.Aliyun.MySign` 与 `ExcelUtil` 的 `throw ex;` 改 `throw;` 并补 `using` 释放文件流。
   - `TraceabilityUtil.UnMixup` 空串/`null` 改抛 `ArgumentException`；`ListUtil.ListToDataTable` 跳过索引器属性；`CalculateExpression.Calculate` 限制递归深度避免 `StackOverflowException`；`CsvUtil.ExportCsv` 不再修改调用方传入的 `fieldList` 字典。
+- **第 15 轮复查修复**：
+  - `PostgreSqlHelper.GetInstance()` 改为直接返回 `NpgsqlFactory.Instance`。.NET Core/5+ 下 Npgsql 不再自动注册 `DbProviderFactories`，原 `DbProviderFactories.GetFactory("Npgsql")` 必抛 `ArgumentException`。
+  - `OleDbHelper.PlusSign(params string[])` 修复 Access/SqlServer 分支结果恒为 `" + "` 且丢弃所有入参的问题，按入参顺序用 `" + "` 连接。
+  - `SqlHelper.GetDbDateTime()` 补 `try/finally { Close(); }`，避免异常时连接未关闭。
+  - `BaseUserManager` 登录统计：`LogonStatistics` 的缓存写入显式传 1 年 TTL（原默认 1ms 立即过期）、唯一用户集合空引用与 `HashSet.Add` 返回值误写缓存问题修复（新增 `IncreaseLogonCount` / `AddLogonUniqueUser`，并对 `userInfo == null` 提前返回）；`GetActiveUsers` 缓存读取类型由 `List<int>` 改为与写入端一致的 `HashSet<string>` 并 `int.TryParse`。
+  - NPOI 数值单元格误判为日期：`ImportUtil.GetCellStringValue` 与 `ExcelUtil.Import.GetCellStringValue` 的数值/公式分支先调用 `DateUtil.IsCellDateFormatted`，普通数字按 `InvariantCulture` 返回数值（原实现 `DateCellValue` 对任意数字都返回日期，`123` 会变成 `1900/5/2`）。
+  - `ExcelUtil.Npoi`：`ExcelToDataTable` 对空表（表头行为 `null`）返回空表、跳过中间空行不再抛 NRE；`GetValueType` 公式单元格读取缓存结果（`CachedFormulaResultType`）；`GetExcelCellToProperty` 修复文本单元格转数值类型（原访问 `NumericCellValue` 抛 `InvalidOperationException`）、公式单元格取缓存值、`GUID` 用 `Guid.TryParse`（原 `Convert.ChangeType` 不支持 `Guid`）、`DateTime` 日期格式单元格直接取 `DateCellValue` 并支持文本日期按 `InvariantCulture` 解析。
+  - `ImageUtil`：`GetExif` 修复 `0x9003`/`0x0132` 判断写错字段导致 `UpdateTime` 永远取拍照时间的问题；新增 `ParseExifDateTime` 支持 EXIF 冒号日期格式 `yyyy:MM:dd HH:mm:ss`；`CompressImage` 全部 GDI 对象 `using` 释放、递归透传 `isAutoRotate`/`keepExif`，仅在压缩成功后按 `deleteOrignalImage` 删除原图。
+  - 百度 OCR / 微信小程序 token 缓存：`Access_ExpirationTime` 写入格式由不可解析的 `HH:mm:ss:ffff` 改为 `HH:mm:ss.fff`，读取改用 `DateTime.TryParse(..., InvariantCulture)`，修复 token 每次都判过期或抛异常的问题；`BaiduOcrUtil`/`WeChatMiniProgramUtil`/`HttpRequestUtil` 的请求流、响应流、`StreamReader`、`FileStream` 补齐 `using`，小程序下载路径改用 `PathHelper.CombinePath`。
+  - `MailUtil.Send`：仅在 net4x 且 SSL 465 时走 `System.Web.Mail`；非 net4x 不再落入空分支伪装发送成功；`SmtpClient`/`MailMessage` 用 `using` 释放；`SendByThread` 对 `title`/`body` 为 `null` 做保护。
+  - `BaseUserManager.ChangePassword`：目标用户统一为 `userId`（缺省回退 `UserInfo.UserId`），原实现用当前登录人校验原密码却更新 `userId` 对应账号；`BaseUserLogonManager` 返回 `null` 时返回 `UserNotFound` 而非 NRE；密码比较改 `OrdinalIgnoreCase`；`UserInfo == null` 保护。
+  - `ThumbnailUtil`/`WatermarkUtil`：修复多处 `throw e;` 丢失堆栈、提前返回分支不释放 `Image`/`Graphics`/`Bitmap`/`Font`/`Brush`/`EncoderParameters`、`GetRemoteImage` 未释放 `HttpWebResponse` 连接的问题。
+  - `Utils`：`IsCompriseStr`/`GetInArrayId`/`IsImgFilename`/`GetEmailHostName` 等补 `null` 保护并改用 `OrdinalIgnoreCase`/`ToLowerInvariant`；`IsValidEmail` 等全部校验方法对 `null` 返回 `false` 并给正则加 1 秒超时；`GetDate`/`GetStandardDateTime` 改为先按 `InvariantCulture` 解析（修复 th-TH 下 `"2026-12-26"` 被解析成佛历 `1483` 年），格式化固定 `InvariantCulture`；`SplitString` 对分隔符 `Regex.Escape`；`GetRamCode` 时间戳固定区域性；`BackupFile`/`RestoreFile` 改 `throw;`。
+  - 其余区域性/空引用修复：`DateUtil.ToDate`（改用 Invariant 优先）、`BaseLogManager`/`BaseModuleManager`/`BaseOrganizationManager` 日期解析、`DateUtil.ToString`、`FileUtil.GetFriendlyFileSize`/`BytesToReadableSize`/`GetMimeType`、`ValidateUtil`/`Validation`（含 `IsNullOrWhiteSpace` 与正则超时）、`RequestUtil`、`BaseUserInfo.GetUrl`、`WebUpload`（`fileExt == null` 不再 NRE）、`SecretUtil`（`SqlSafe(null)` 与 `VerifyData` 非法 Base64 返回 `false`）、`SmsUtil.Aliyun`、`DomainUtil`（`Split` 越界与 WMI 属性 `[0]` 越界）、`WebUtil.JWT`（`payload == null` 与误导性日志）；新增 `Round15FixTests`（net8.0 12 例 / net48 13 例）。
 
 ## [1.2.2026.918] - 2026-09-18
 

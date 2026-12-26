@@ -28,8 +28,6 @@ namespace DotNet.Util
         {
             if (!File.Exists(Utils.GetMapPath(imgPath)))
                 return;
-            var imageBytes = File.ReadAllBytes(Utils.GetMapPath(imgPath));
-            var img = Image.FromStream(new MemoryStream(imageBytes));
             newPath = Utils.GetMapPath(newPath);
 
             if (watermarkFileName.StartsWith("/") == false)
@@ -39,19 +37,22 @@ namespace DotNet.Util
             watermarkFileName = Utils.GetMapPath(watermarkFileName);
             if (!File.Exists(watermarkFileName))
                 return;
-            var g = Graphics.FromImage(img);
+            // 修复 R15-14：原实现在多个提前 return 分支（水印不存在/水印尺寸过大）未释放 img/Graphics/Bitmap，
+            // 正常路径也未释放 EncoderParameters；统一改为 using 释放
+            var imageBytes = File.ReadAllBytes(Utils.GetMapPath(imgPath));
+            using (var img = Image.FromStream(new MemoryStream(imageBytes)))
+            using (var g = Graphics.FromImage(img))
+            using (var watermark = new Bitmap(watermarkFileName))
+            using (var imageAttributes = new ImageAttributes())
+            {
             //设置高质量插值法
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             //设置高质量,低速度呈现平滑程度
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
-            Image watermark = new Bitmap(watermarkFileName);
-
             if (watermark.Height >= img.Height || watermark.Width >= img.Width)
                 return;
-
-            var imageAttributes = new ImageAttributes();
             var colorMap = new ColorMap();
 
             colorMap.OldColor = Color.FromArgb(255, 0, 255, 0);
@@ -138,25 +139,20 @@ namespace DotNet.Util
                 if (codec.MimeType.IndexOf("jpeg") > -1)
                     ici = codec;
             }
-            var encoderParams = new EncoderParameters();
-            var qualityParam = new long[1];
             if (quality < 0 || quality > 100)
                 quality = 80;
 
-            qualityParam[0] = quality;
+            using (var encoderParams = new EncoderParameters())
+            using (var encoderParam = new EncoderParameter(Encoder.Quality, (long)quality))
+            {
+                encoderParams.Param[0] = encoderParam;
 
-            var encoderParam = new EncoderParameter(Encoder.Quality, qualityParam);
-            encoderParams.Param[0] = encoderParam;
-
-            if (ici != null)
-                img.Save(newPath, ici, encoderParams);
-            else
-                img.Save(newPath);
-
-            g.Dispose();
-            img.Dispose();
-            watermark.Dispose();
-            imageAttributes.Dispose();
+                if (ici != null)
+                    img.Save(newPath, ici, encoderParams);
+                else
+                    img.Save(newPath);
+            }
+            }
         }
 
         /// <summary>
@@ -176,16 +172,18 @@ namespace DotNet.Util
         public static void AddImageSignText(string imgPath, string newPath, string watermarkText, int watermarkPosition, int quality = 100, string fontName = "微软雅黑", int fontSize = 48, string fontColor = "White", string bolderColor = "Black", int alpha = 255, bool isBold = false)
         {
             var imageBytes = File.ReadAllBytes(Utils.GetMapPath(imgPath));
-            var img = Image.FromStream(new MemoryStream(imageBytes));
             newPath = Utils.GetMapPath(newPath);
 
-            var g = Graphics.FromImage(img);
+            // 修复 R15-14：img/Graphics/Font/画刷/EncoderParameters 原实现均未释放（异常路径全部泄漏）
+            using (var img = Image.FromStream(new MemoryStream(imageBytes)))
+            using (var g = Graphics.FromImage(img))
+            using (var drawFont = new Font(fontName, fontSize, isBold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel))
+            {
             //设置高质量插值法
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             //设置高质量,低速度呈现平滑程度
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            var drawFont = new Font(fontName, fontSize, isBold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
             SizeF crSize;
             crSize = g.MeasureString(watermarkText, drawFont);
 
@@ -241,9 +239,15 @@ namespace DotNet.Util
                     break;
             }
             // 阴影字体
-            g.DrawString(watermarkText, drawFont, new SolidBrush(Color.FromArgb(alpha < 0 ? 0 : alpha, ColorTranslator.FromHtml(bolderColor))), xpos + 1, ypos + 1);
+            using (var shadowBrush = new SolidBrush(Color.FromArgb(alpha < 0 ? 0 : alpha, ColorTranslator.FromHtml(bolderColor))))
+            {
+                g.DrawString(watermarkText, drawFont, shadowBrush, xpos + 1, ypos + 1);
+            }
             // 字体
-            g.DrawString(watermarkText, drawFont, new SolidBrush(Color.FromArgb(alpha < 0 ? 0 : alpha, ColorTranslator.FromHtml(fontColor))), xpos, ypos);
+            using (var textBrush = new SolidBrush(Color.FromArgb(alpha < 0 ? 0 : alpha, ColorTranslator.FromHtml(fontColor))))
+            {
+                g.DrawString(watermarkText, drawFont, textBrush, xpos, ypos);
+            }
 
             var codecs = ImageCodecInfo.GetImageEncoders();
             ImageCodecInfo ici = null;
@@ -252,29 +256,26 @@ namespace DotNet.Util
                 if (codec.MimeType.IndexOf("jpeg") > -1)
                     ici = codec;
             }
-            var encoderParams = new EncoderParameters();
-            var qualityParam = new long[1];
             if (quality < 0 || quality > 100)
             {
                 quality = 100;
             }
 
-            qualityParam[0] = quality;
-
-            var encoderParam = new EncoderParameter(Encoder.Quality, qualityParam);
-            encoderParams.Param[0] = encoderParam;
-
-            if (ici != null)
+            using (var encoderParams = new EncoderParameters())
+            using (var encoderParam = new EncoderParameter(Encoder.Quality, (long)quality))
             {
-                img.Save(newPath, ici, encoderParams);
-            }
-            else
-            {
-                img.Save(newPath);
-            }
+                encoderParams.Param[0] = encoderParam;
 
-            g.Dispose();
-            img.Dispose();
+                if (ici != null)
+                {
+                    img.Save(newPath, ici, encoderParams);
+                }
+                else
+                {
+                    img.Save(newPath);
+                }
+            }
+            }
         }
 #endif
     }

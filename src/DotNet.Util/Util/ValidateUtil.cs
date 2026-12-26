@@ -55,11 +55,11 @@ namespace DotNet.Util
             new(@"^1(3[0-9]|4[56789]|5[0-35-9]|6[2567]|7[012345678]|8[0123456789]|9[1389])\d{8}$",
                 RegexOptions.None, TimeSpan.FromSeconds(1));
 
-        private static readonly Regex UserNameRegex = new(@"^[0-9a-zA-Z._@]{3,30}$");
+        private static readonly Regex UserNameRegex = new(@"^[0-9a-zA-Z._@]{3,30}$", RegexOptions.None, TimeSpan.FromSeconds(1));
 
-        private static readonly Regex LetterOrIsDigitRegex = new(@"^[0-9a-zA-Z]{3,30}$");
+        private static readonly Regex LetterOrIsDigitRegex = new(@"^[0-9a-zA-Z]{3,30}$", RegexOptions.None, TimeSpan.FromSeconds(1));
 
-        private static readonly Regex RealNameRegex = new(@"[\u4e00-\u9fa5]{2,}");
+        private static readonly Regex RealNameRegex = new(@"[\u4e00-\u9fa5]{2,}", RegexOptions.None, TimeSpan.FromSeconds(1));
         #endregion
 
         /// <summary>
@@ -329,7 +329,7 @@ namespace DotNet.Util
                 //加强判断 Troy.Cui 2016-07-02
                 if (!result)
                 {
-                    result = DateTime.TryParse(expression, out _) || DateTime.TryParse(expression, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+                    result = DateTime.TryParse(expression, CultureInfo.InvariantCulture, DateTimeStyles.None, out _) || DateTime.TryParse(expression, out _);
                 }
             }
             return result;
@@ -548,6 +548,10 @@ namespace DotNet.Util
         public static bool CheckFolderName(string folderName)
         {
             var result = true;
+            if (string.IsNullOrWhiteSpace(folderName))
+            {
+                return false;
+            }
             if (folderName.Trim().Length == 0)
             {
                 result = false;
@@ -609,6 +613,10 @@ namespace DotNet.Util
         public static bool CheckFileName(string fileName)
         {
             var result = true;
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                return false;
+            }
 
             if (fileName.Trim().Length == 0)
             {
@@ -736,7 +744,7 @@ namespace DotNet.Util
             {
                 return result;
             }
-            var upperVin = vin.ToUpper();
+            var upperVin = vin.ToUpperInvariant();
             //排除字母I、O、Q
             if (vin.Length == 17 && !(upperVin.IndexOf("I", StringComparison.OrdinalIgnoreCase) >= 0 || upperVin.IndexOf("O", StringComparison.OrdinalIgnoreCase) >= 0 || upperVin.IndexOf("Q", StringComparison.OrdinalIgnoreCase) >= 0))
             {

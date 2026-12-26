@@ -493,7 +493,7 @@ namespace DotNet.Util
 
             if (fileName.IsNullOrEmpty())
             {
-                fileName = DateTime.Now.ToString("yyyyMMddHHmmssffff");
+                fileName = DateTime.Now.ToString("yyyyMMddHHmmssffff", System.Globalization.CultureInfo.InvariantCulture);
             }
             // 修复 C8：使用 NewLife.PathHelper.CombinePath，跨 Windows/Linux 自动规范路径拼接分隔符
             var folderPath = PathHelper.CombinePath(AppDomain.CurrentDomain.BaseDirectory, folder);
@@ -512,7 +512,8 @@ namespace DotNet.Util
                 if (timeOut != -1) request.Timeout = timeOut;
                 response = request.GetResponse();
                 stream = response.GetResponseStream();
-                if (!response.ContentType.ToLower().StartsWith("text/"))
+                // 修复 R15：ContentType 可能为 null；ToLower 受区域性影响，改用 OrdinalIgnoreCase
+                if (string.IsNullOrEmpty(response.ContentType) || !response.ContentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
                     result = SaveBinaryFile(response, filePath);
             }
             catch (Exception e)

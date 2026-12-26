@@ -54,7 +54,7 @@ namespace DotNet.Util
         {
             if (!url.IsNullOrEmpty())
             {
-                url = url.Replace("{Ticks}", DateTime.Now.ToString("yyyyMMddHHmmss"));
+                url = url.Replace("{Ticks}", DateTime.Now.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture));
                 url = url.Replace("{UserCode}", Code);
                 url = url.Replace("{UserName}", UserName);
                 url = url.Replace("{NickName}", NickName);
@@ -101,7 +101,7 @@ namespace DotNet.Util
             if (!url.IsNullOrEmpty())
             {
                 url = GetUserParameter(url);
-                if (isUrl && url.ToUpper().IndexOf("HTTP://", StringComparison.OrdinalIgnoreCase) < 0)
+                if (isUrl && url.IndexOf("HTTP://", StringComparison.OrdinalIgnoreCase) < 0)
                 {
                     url = BaseSystemInfo.WebHost + url;
                 }

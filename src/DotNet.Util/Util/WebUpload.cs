@@ -1,6 +1,7 @@
 #if NET462_OR_GREATER
 using System;
 using System.Collections;
+using System.Globalization;
 using System.Web;
 using System.IO;
 using System.Drawing;
@@ -412,7 +413,7 @@ namespace DotNet.Util
                         var imageOriginal = (Image)image.Clone();
 
                         // 图像编码器和解码器
-                        var encoder = ThumbnailUtil.GetCodecInfo("image/" + ThumbnailUtil.GetFormat(fileExt).ToString().ToLower());
+                        var encoder = ThumbnailUtil.GetCodecInfo("image/" + ThumbnailUtil.GetFormat(fileExt).ToString().ToLowerInvariant());
                         // 编码参数
                         var parameters = new EncoderParameters(1);
                         // 设置质量
@@ -539,10 +540,10 @@ namespace DotNet.Util
             switch (_filesave)
             {
                 case 1: //按年月日每天一个文件夹
-                    path += DateTime.Now.ToString("yyyyMMdd");
+                    path += DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
                     break;
                 default: //按年月/日存入不同的文件夹
-                    path += DateTime.Now.ToString("yyyyMM") + "/" + DateTime.Now.ToString("dd");
+                    path += DateTime.Now.ToString("yyyyMM", CultureInfo.InvariantCulture) + "/" + DateTime.Now.ToString("dd", CultureInfo.InvariantCulture);
                     break;
             }
             return path + "/";
@@ -564,7 +565,7 @@ namespace DotNet.Util
                 al.Add("jpg");
                 al.Add("png");
                 // 修复 #12b：fileExt 为 null/空时 fileExt.ToLower() 会抛 NullReferenceException，先判空
-                if (!string.IsNullOrEmpty(fileExt) && al.Contains(fileExt.ToLower()))
+                if (!string.IsNullOrEmpty(fileExt) && al.Contains(fileExt.ToLowerInvariant()))
                 {
                     return true;
                 }
@@ -584,7 +585,12 @@ namespace DotNet.Util
             al.Add("jpg");
             al.Add("gif");
             al.Add("png");
-            if (al.Contains(fileExt.ToLower()))
+            // 修复 R15：fileExt 为 null 时原实现 ToLower() 抛 NRE；ToLower 也受 tr-TR 等区域性影响
+            if (string.IsNullOrEmpty(fileExt))
+            {
+                return false;
+            }
+            if (al.Contains(fileExt.ToLowerInvariant()))
             {
                 return true;
             }
@@ -625,7 +631,7 @@ namespace DotNet.Util
         private bool CheckFileSize(string fileExt, int fileSize)
         {
             //将视频扩展名转换成ArrayList
-            var lsVideoExt = new ArrayList(BaseSystemInfo.UploadVideoExtension.ToLower().Split(','));
+            var lsVideoExt = new ArrayList(BaseSystemInfo.UploadVideoExtension.ToLowerInvariant().Split(','));
             //判断是否为图片文件
             if (IsImage(fileExt))
             {
@@ -634,7 +640,7 @@ namespace DotNet.Util
                     return false;
                 }
             }
-            else if (lsVideoExt.Contains(fileExt.ToLower()))
+            else if (lsVideoExt.Contains(fileExt?.ToLowerInvariant()))
             {
                 if (_videosize > 0 && fileSize > _videosize * 1024)
                 {

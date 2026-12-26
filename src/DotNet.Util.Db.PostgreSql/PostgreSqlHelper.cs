@@ -51,7 +51,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public override DbProviderFactory GetInstance()
 		{
-            return DbProviderFactories.GetFactory("Npgsql");
+            // 修复 R15-1：NET Core/5+ 下 Npgsql 不再自动注册 DbProviderFactories，
+            // DbProviderFactories.GetFactory("Npgsql") 会抛 ArgumentException("The specified invariant name 'Npgsql' wasn't found")，
+            // 导致 Open()/OpenAsync()/DataAdapter 全部失败；直接返回 NpgsqlFactory.Instance 兼容所有 TFM。
+            return NpgsqlFactory.Instance;
 		}
 
 		/// <summary>

@@ -574,12 +574,12 @@ namespace DotNet.Business
                 row["IsPublic"] = t["IsPublic"].ToInt();
                 row["IsExpand"] = t["IsExpand"].ToInt();
                 row["SortCode"] = t["SortCode"].ToInt();
-                if (DateTime.TryParse(t["CreateTime"].ToString(), out var createTime))
+                if (DateTime.TryParse(t["CreateTime"].ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var createTime) || DateTime.TryParse(t["CreateTime"].ToString(), out createTime))
                 {
                     row["CreateTime"] = createTime;
                 }
                 row["CreateBy"] = t["CreateBy"].ToString();
-                if (DateTime.TryParse(t["UpdateTime"].ToString(), out var updateTime))
+                if (DateTime.TryParse(t["UpdateTime"].ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var updateTime) || DateTime.TryParse(t["UpdateTime"].ToString(), out updateTime))
                 {
                     row["UpdateTime"] = updateTime;
                 }

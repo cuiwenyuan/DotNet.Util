@@ -131,7 +131,7 @@ namespace DotNet.Util
                 datetime = datetime.ToLocalTime();
                 // 修复 R12-3：输出带引号且正确转义的 JSON 字符串，避免命中 /Date(...)/ 时生成非法 JSON
                 return JsonConvert.ToString(datetime.ToString(dateTimeFormat, CultureInfo.InvariantCulture));
-            });
+            }, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
             return result;
         }
 

@@ -71,116 +71,127 @@ namespace DotNet.Util
                     return true;
                 }
                 var image = Image.FromFile(filePath);
-                // 取得原始图片的Exif信息
-                PropertyItem[] pis;
-                if (keepExif)
-                {
-                    pis = image.PropertyItems;
-                }
-                else
-                {
-                    pis = null;
-                }
-
-                if (isAutoRotate)
-                {
-                    // 照片方向旋转
-                    RotateImage(image);
-                }
-                var tFormat = image.RawFormat;
-                var dHeight = image.Height / 2;
-                var dWidth = image.Width / 2;
-                int sW = 0, sH = 0;
-                //按比例缩放
-                var newSize = new Size(image.Width, image.Height);
-                if (newSize.Width > dHeight || newSize.Width > dWidth)
-                {
-                    if ((newSize.Width * dHeight) > (newSize.Height * dWidth))
-                    {
-                        sW = dWidth;
-                        sH = dWidth * newSize.Height / newSize.Width;
-                    }
-                    else
-                    {
-                        sH = dHeight;
-                        sW = newSize.Width * dHeight / newSize.Height;
-                    }
-                }
-                else
-                {
-                    sW = newSize.Width;
-                    sH = newSize.Height;
-                }
-
-                var ob = new Bitmap(dWidth, dHeight);
-                var g = Graphics.FromImage(ob);
-
-                g.Clear(Color.WhiteSmoke);
-                g.CompositingQuality = CompositingQuality.HighQuality;
-                g.SmoothingMode = SmoothingMode.HighQuality;
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(image, new Rectangle((dWidth - sW) / 2, (dHeight - sH) / 2, sW, sH), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel);
-                g.Dispose();
-
-                //以下代码为保存图片时，设置压缩质量
-                var ep = new EncoderParameters();
-                long[] qy = new long[1];
-                qy[0] = quality;//设置压缩的比例1-100
-                var eParam = new EncoderParameter(Encoder.Quality, qy);
-                ep.Param[0] = eParam;
-
+                Bitmap ob = null;
+                var success = true;
                 try
                 {
-                    var arrayICI = ImageCodecInfo.GetImageEncoders();
-                    ImageCodecInfo jpegICIinfo = null;
-                    for (int x = 0; x < arrayICI.Length; x++)
+                    // 取得原始图片的Exif信息
+                    PropertyItem[] pis;
+                    if (keepExif)
                     {
-                        if (arrayICI[x].FormatDescription.Equals("JPEG", StringComparison.OrdinalIgnoreCase))
-                        {
-                            jpegICIinfo = arrayICI[x];
-                            break;
-                        }
+                        pis = image.PropertyItems;
                     }
-                    if (jpegICIinfo != null)
+                    else
                     {
-                        // 设置图片的Exif信息为原始信息
-                        if (pis != null)
+                        pis = null;
+                    }
+
+                    if (isAutoRotate)
+                    {
+                        // 照片方向旋转
+                        RotateImage(image);
+                    }
+                    var tFormat = image.RawFormat;
+                    var dHeight = image.Height / 2;
+                    var dWidth = image.Width / 2;
+                    int sW = 0, sH = 0;
+                    //按比例缩放
+                    var newSize = new Size(image.Width, image.Height);
+                    if (newSize.Width > dHeight || newSize.Width > dWidth)
+                    {
+                        if ((newSize.Width * dHeight) > (newSize.Height * dWidth))
                         {
-                            foreach (var pi in pis)
-                            {
-                                ob.SetPropertyItem(pi);
-                            }
+                            sW = dWidth;
+                            sH = dWidth * newSize.Height / newSize.Width;
                         }
-                        ob.Save(compressedFilePath, jpegICIinfo, ep);
-                        var fiCompressed = new FileInfo(compressedFilePath);
-                        if (fiCompressed.Length > maxSize * 1024)
+                        else
                         {
-                            quality -= 10;
-                            CompressImage(filePath, compressedFilePath, quality: quality, maxSize: maxSize, isFirstCall: false, isAutoRotate: false);
+                            sH = dHeight;
+                            sW = newSize.Width * dHeight / newSize.Height;
                         }
                     }
                     else
                     {
-                        ob.Save(compressedFilePath, tFormat);
+                        sW = newSize.Width;
+                        sH = newSize.Height;
                     }
 
+                    ob = new Bitmap(dWidth, dHeight);
+                    // 修复 R15-12：Graphics 用 using 释放（原实现若 DrawImage 抛异常会泄漏 GDI 句柄）
+                    using (var g = Graphics.FromImage(ob))
+                    {
+                        g.Clear(Color.WhiteSmoke);
+                        g.CompositingQuality = CompositingQuality.HighQuality;
+                        g.SmoothingMode = SmoothingMode.HighQuality;
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.DrawImage(image, new Rectangle((dWidth - sW) / 2, (dHeight - sH) / 2, sW, sH), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel);
+                    }
+
+                    //以下代码为保存图片时，设置压缩质量
+                    using (var ep = new EncoderParameters())
+                    using (var eParam = new EncoderParameter(Encoder.Quality, (long)quality))
+                    {
+                        ep.Param[0] = eParam;
+
+                        var arrayICI = ImageCodecInfo.GetImageEncoders();
+                        ImageCodecInfo jpegICIinfo = null;
+                        for (int x = 0; x < arrayICI.Length; x++)
+                        {
+                            if (arrayICI[x].FormatDescription.Equals("JPEG", StringComparison.OrdinalIgnoreCase))
+                            {
+                                jpegICIinfo = arrayICI[x];
+                                break;
+                            }
+                        }
+                        if (jpegICIinfo != null)
+                        {
+                            // 设置图片的Exif信息为原始信息
+                            if (pis != null)
+                            {
+                                foreach (var pi in pis)
+                                {
+                                    ob.SetPropertyItem(pi);
+                                }
+                            }
+                            ob.Save(compressedFilePath, jpegICIinfo, ep);
+                            var fiCompressed = new FileInfo(compressedFilePath);
+                            if (fiCompressed.Length > maxSize * 1024)
+                            {
+                                // 修复 R15-12：原实现忽略递归结果（无论压缩是否成功都返回 true），且递归未转发
+                                // isAutoRotate/keepExif（原图会被重新读取，旋转/Exif 丢失）；quality 降到 10 以下停止重试
+                                if (quality > 10)
+                                {
+                                    success = CompressImage(filePath, compressedFilePath, quality: quality - 10, maxSize: maxSize, isFirstCall: false, isAutoRotate: isAutoRotate, keepExif: keepExif, deleteOrignalImage: false);
+                                }
+                                else
+                                {
+                                    success = false;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            ob.Save(compressedFilePath, tFormat);
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {
                     LogUtil.WriteException(ex);
-                    return false;
+                    success = false;
                 }
                 finally
                 {
                     image.Dispose();
-                    ob.Dispose();
+                    ob?.Dispose();
                 }
-                if (deleteOrignalImage)
+                // 修复 R15-12：压缩失败时不再删除原图（原实现异常返回 true 的递归分支后仍会删源文件）
+                if (success && deleteOrignalImage)
                 {
                     fi.Delete();
                     fi.TryDispose();
                 }
-                return true;
+                return success;
             }
             return false;
         }
@@ -238,6 +249,41 @@ namespace DotNet.Util
         }
         #endregion
 
+        #region 解析EXIF日期
+        /// <summary>
+        /// 解析 EXIF 日期字符串（EXIF 标准格式为 "yyyy:MM:dd HH:mm:ss"，冒号分隔 DateTime.TryParse 无法解析）
+        /// </summary>
+        private static DateTime ParseExifDateTime(string dateTimeStr)
+        {
+            if (dateTimeStr.IsNullOrEmpty())
+            {
+                return DateTime.Now;
+            }
+            var text = dateTimeStr.Trim('\0', ' ', '\r', '\n');
+            // 修复 R15-5：EXIF 日期为冒号分隔格式，原实现 dateTimeStr.ToDateTime() 恒解析失败返回 DateTime.MinValue
+            var formats = new[]
+            {
+                "yyyy:MM:dd HH:mm:ss",
+                "yyyy-MM-dd HH:mm:ss",
+                "yyyy/MM/dd HH:mm:ss",
+                "yyyy:MM:dd HH:mm",
+                "yyyy-MM-dd HH:mm",
+                "yyyy:MM:dd",
+                "yyyy-MM-dd",
+                "yyyy/MM/dd"
+            };
+            if (DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+            {
+                return dt;
+            }
+            if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+            {
+                return dt;
+            }
+            return DateTime.MinValue;
+        }
+        #endregion
+
         #region 图片获取EXIF中的经纬度等信息
         /// <summary>
         /// 图片获取EXIF中的经纬度等信息
@@ -292,16 +338,14 @@ namespace DotNet.Util
                         var propItemValue = item.Value;
                         var dateTimeStr = System.Text.Encoding.ASCII.GetString(propItemValue).Trim('\0');
                         //LogUtil.WriteLog("CreateTime:" + dateTimeStr);
-                        var dt = dateTimeStr.IsNullOrEmpty() ? DateTime.Now : dateTimeStr.ToDateTime();
-                        entity.CreateTime = dt;
+                        entity.CreateTime = ParseExifDateTime(dateTimeStr);
                     }
-                    if (item.Id == 0x9003)//Id为0x0132最后更新时间
+                    if (item.Id == 0x0132)//修复 R15-5：Id为0x0132最后更新时间（原实现误写成0x9003，导致UpdateTime永远取的是拍照时间）
                     {
                         var propItemValue = item.Value;
                         var dateTimeStr = System.Text.Encoding.ASCII.GetString(propItemValue).Trim('\0');
                         //LogUtil.WriteLog("UpdateTime:" + dateTimeStr);
-                        var dt = dateTimeStr.IsNullOrEmpty() ? DateTime.Now : dateTimeStr.ToDateTime();
-                        entity.UpdateTime = dt;
+                        entity.UpdateTime = ParseExifDateTime(dateTimeStr);
                     }
 
                     if (item.Id == 0x0112)

@@ -54,7 +54,23 @@ namespace DotNet.Business
                 }
             }
             // 判断输入原始密码是否正确
-            var entity = new BaseUserLogonManager(DbHelper, UserInfo).GetEntityByUserId(UserInfo.UserId);
+            // 修复 R15-10：原实现固定用 UserInfo.UserId 校验原密码，但更新条件用的是参数 userId；
+            // 外部以其他用户身份改密（userId != 当前登录用户）时会校验错人的密码甚至越权修改。
+            var targetUserId = !userId.IsNullOrEmpty() ? userId : UserInfo?.UserId.ToString();
+            if (targetUserId.IsNullOrEmpty())
+            {
+                Status = Status.UserNotFound;
+                StatusCode = Status.UserNotFound.ToString();
+                return userInfo;
+            }
+            var entity = new BaseUserLogonManager(DbHelper, UserInfo).GetEntityByUserId(targetUserId);
+            if (entity == null)
+            {
+                // 修复 R15-10：原实现未判空，用户不存在时下一行 entity.UserPassword 抛 NRE
+                Status = Status.UserNotFound;
+                StatusCode = Status.UserNotFound.ToString();
+                return userInfo;
+            }
             if (entity.UserPassword == null)
             {
                 entity.UserPassword = string.Empty;
@@ -63,7 +79,7 @@ namespace DotNet.Business
             // 校验原密码是否正确（R9-1 双路径：新 PBKDF2 / 老 MD5 兼容）
             var oldPasswordOk = BaseSystemInfo.ServerEncryptPassword
                 ? VerifyUserPassword(oldPassword, entity.UserPassword, entity.Salt, out _)
-                : string.Equals(entity.UserPassword, oldPassword, StringComparison.CurrentCultureIgnoreCase);
+                : string.Equals(entity.UserPassword, oldPassword, StringComparison.OrdinalIgnoreCase);
 
             // 密码错误
             if (!oldPasswordOk)
@@ -123,7 +139,7 @@ namespace DotNet.Business
                 sqlBuilder.SetValue(BaseUserLogonEntity.FieldUpdateUserId, UserInfo.UserId);
                 sqlBuilder.SetValue(BaseUserLogonEntity.FieldUpdateBy, UserInfo.RealName);
             }
-            sqlBuilder.SetWhere(BaseUserLogonEntity.FieldUserId, userId);
+            sqlBuilder.SetWhere(BaseUserLogonEntity.FieldUserId, targetUserId);
             var result = sqlBuilder.EndUpdate();
 
             if (result == 1)
@@ -138,7 +154,7 @@ namespace DotNet.Business
                     TableDescription = CurrentTableDescription,
                     ColumnName = BaseUserLogonEntity.FieldUserPassword,
                     ColumnDescription = "用户密码",
-                    RecordKey = userId.ToString(),
+                    RecordKey = targetUserId.ToString(),
                     NewValue = "修改密码"
                 };
                 new BaseChangeLogManager(UserInfo).Add(baseChangeLogEntity, true, false);
@@ -159,7 +175,11 @@ namespace DotNet.Business
                 }
                 */
                 
-                userInfo = LogonByOpenId(UserInfo.OpenId, UserInfo.SystemCode).UserInfo;
+                // 修复 R15-10：UserInfo 为 null 时原实现抛 NRE
+                if (UserInfo != null)
+                {
+                    userInfo = LogonByOpenId(UserInfo.OpenId, UserInfo.SystemCode).UserInfo;
+                }
                 // 同步处理其他系统的密码修改动作
                 if (BaseSystemInfo.ServerEncryptPassword)
                 {

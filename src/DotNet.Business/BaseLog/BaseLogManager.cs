@@ -201,11 +201,11 @@ namespace DotNet.Business
             }
             if (!beginDate.IsNullOrEmpty() && !endDate.IsNullOrEmpty())
             {
-                if (DateTime.TryParse(beginDate, out var beginDateTime) || DateTime.TryParse(beginDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out beginDateTime))
+                if (DateTime.TryParse(beginDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var beginDateTime) || DateTime.TryParse(beginDate, out beginDateTime))
                 {
                     beginDate = beginDateTime.ToShortDateString();
                 }
-                if (DateTime.TryParse(endDate, out var endDateTime) || DateTime.TryParse(endDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out endDateTime))
+                if (DateTime.TryParse(endDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var endDateTime) || DateTime.TryParse(endDate, out endDateTime))
                 {
                     endDate = endDateTime.AddDays(1).ToShortDateString();
                 }

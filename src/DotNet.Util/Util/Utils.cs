@@ -27,9 +27,9 @@ namespace DotNet.Util
     {
         #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
         // 模式串与 RegexOptions 与原实现逐字一致，匹配语义不变。
-        private static readonly Regex BrRegex = new(@"(\r\n)", RegexOptions.IgnoreCase);
+        private static readonly Regex BrRegex = new(@"(\r\n)", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
-        private static readonly Regex HtmlTagKeepBrPImgRegex = new(@"</?(?!br|/?p|img)[^>]*>", RegexOptions.IgnoreCase);
+        private static readonly Regex HtmlTagKeepBrPImgRegex = new(@"</?(?!br|/?p|img)[^>]*>", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         #endregion
 
 #if NET462_OR_GREATER
@@ -59,11 +59,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsCompriseStr(string str, string stringarray, string strsplit)
         {
-            if (stringarray.IsNullOrEmpty())
+            if (stringarray.IsNullOrEmpty() || str == null)
                 return false;
 
-            str = str.ToLower();
-            var stringArray = SplitString(stringarray.ToLower(), strsplit);
+            str = str.ToLowerInvariant();
+            var stringArray = SplitString(stringarray.ToLowerInvariant(), strsplit);
             for (var i = 0; i < stringArray.Length; i++)
             {
                 if (str.IndexOf(stringArray[i]) > -1)
@@ -83,11 +83,16 @@ namespace DotNet.Util
         /// <returns>字符串在指定字符串数组中的位置, 如不存在则返回-1</returns>
         public static int GetInArrayId(string strSearch, string[] stringArray, bool caseInsensetive)
         {
+            if (stringArray == null)
+            {
+                return -1;
+            }
             for (var i = 0; i < stringArray.Length; i++)
             {
                 if (caseInsensetive)
                 {
-                    if (strSearch.ToLower() == stringArray[i].ToLower())
+                    // 修复：改用 string.Equals(OrdinalIgnoreCase)，避免土耳其语等区域性下 ToLower 结果不一致
+                    if (string.Equals(strSearch, stringArray[i], StringComparison.OrdinalIgnoreCase))
                         return i;
                 }
                 else if (strSearch == stringArray[i])
@@ -277,11 +282,13 @@ namespace DotNet.Util
         /// <returns>是否可以直接显示</returns>
         public static bool IsImgFilename(string filename)
         {
+            if (filename == null)
+                return false;
             filename = filename.Trim();
             if (filename.EndsWith(".") || filename.IndexOf(".") == -1)
                 return false;
 
-            var extname = filename.Substring(filename.LastIndexOf(".") + 1).ToLower();
+            var extname = filename.Substring(filename.LastIndexOf(".") + 1).ToLowerInvariant();
             return extname == "jpg" || extname == "jpeg" || extname == "png" || extname == "bmp" || extname == "gif";
         }
 
@@ -504,7 +511,11 @@ namespace DotNet.Util
         /// <returns>判断结果</returns>
         public static bool IsValidEmail(string strEmail)
         {
-            return Regex.IsMatch(strEmail, @"^[\w\.]+([-]\w+)*@[A-Za-z0-9-_]+[\.][A-Za-z0-9-_]");
+            if (strEmail == null)
+            {
+                return false;
+            }
+            return Regex.IsMatch(strEmail, @"^[\w\.]+([-]\w+)*@[A-Za-z0-9-_]+[\.][A-Za-z0-9-_]", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
         /// <summary>
         /// 检测是否符合email格式
@@ -513,7 +524,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsValidDoEmail(string strEmail)
         {
-            return Regex.IsMatch(strEmail, @"^@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.)|(([\w-]+\.)+))([a-zA-Z]{2,4}|[0-9]{1,3})(\]?)$");
+            if (strEmail == null)
+            {
+                return false;
+            }
+            return Regex.IsMatch(strEmail, @"^@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.)|(([\w-]+\.)+))([a-zA-Z]{2,4}|[0-9]{1,3})(\]?)$", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>
@@ -523,7 +538,11 @@ namespace DotNet.Util
         /// <returns>判断结果</returns>
         public static bool IsUrl(string strUrl)
         {
-            return Regex.IsMatch(strUrl, @"^(http|https)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{1,10}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\\\+&%\$#\=~_\-]+))*$");
+            if (strUrl == null)
+            {
+                return false;
+            }
+            return Regex.IsMatch(strUrl, @"^(http|https)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{1,10}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\\\+&%\$#\=~_\-]+))*$", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
         /// <summary>
         /// GetEmailHostName
@@ -532,11 +551,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string GetEmailHostName(string strEmail)
         {
-            if (strEmail.IndexOf("@") < 0)
+            if (strEmail == null || strEmail.IndexOf("@") < 0)
             {
                 return "";
             }
-            return strEmail.Substring(strEmail.LastIndexOf("@")).ToLower();
+            return strEmail.Substring(strEmail.LastIndexOf("@")).ToLowerInvariant();
         }
 
         /// <summary>
@@ -546,8 +565,12 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsBase64String(string str)
         {
+            if (str == null)
+            {
+                return false;
+            }
             //A-Z, a-z, 0-9, +, /, =
-            return Regex.IsMatch(str, @"^[A-Za-z0-9\+\/\=]+$");
+            return Regex.IsMatch(str, @"^[A-Za-z0-9\+\/\=]+$", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
         /// <summary>
         /// 检测是否有Sql危险字符
@@ -556,7 +579,11 @@ namespace DotNet.Util
         /// <returns>判断结果</returns>
         public static bool IsSafeSqlString(string str)
         {
-            return !Regex.IsMatch(str, @"[-|;|,|\/|\(|\)|\[|\]|\}|\{|%|@|\*|!|\']");
+            if (str == null)
+            {
+                return false;
+            }
+            return !Regex.IsMatch(str, @"[-|;|,|\/|\(|\)|\[|\]|\}|\{|%|@|\*|!|\']", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>
@@ -566,7 +593,11 @@ namespace DotNet.Util
         /// <returns>判断结果</returns>
         public static bool IsSafeUserInfoString(string str)
         {
-            return !Regex.IsMatch(str, @"^\s*$|^c:\\con\\con$|[%,\*" + "\"" + @"\s\t\<\>\&]|游客|^Guest");
+            if (str == null)
+            {
+                return false;
+            }
+            return !Regex.IsMatch(str, @"^\s*$|^c:\\con\\con$|[%,\*" + "\"" + @"\s\t\<\>\&]|游客|^Guest", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>
@@ -641,7 +672,8 @@ namespace DotNet.Util
                 return replacestr;
 
             //修复：使用 DateTime.TryParse 替代 Convert.ToDateTime + try/catch 静默吞异常
-            if (DateTime.TryParse(datetimestr, out var dt))
+            //修复 R15：增加 InvariantCulture 回退，避免非公历区域性（如 th-TH 佛历）解析/格式化年份错误
+            if (DateTime.TryParse(datetimestr, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt) || DateTime.TryParse(datetimestr, out dt))
             {
                 datetimestr = dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture).Replace("1900-01-01", replacestr);
             }
@@ -696,8 +728,9 @@ namespace DotNet.Util
             if (fDateTime == "0000-0-0 0:00:00")
                 return fDateTime;
             var time = new DateTime(1900, 1, 1, 0, 0, 0, 0);
-            if (DateTime.TryParse(fDateTime, out time))
-                return time.ToString(formatStr);
+            // 修复 R15：解析与格式化均固定 InvariantCulture，避免 th-TH 等非公历区域性输出佛历年
+            if (DateTime.TryParse(fDateTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out time) || DateTime.TryParse(fDateTime, out time))
+                return time.ToString(formatStr, CultureInfo.InvariantCulture);
             else
                 return "N/A";
         }
@@ -728,7 +761,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsTime(string timeval)
         {
-            return Regex.IsMatch(timeval, @"^((([0-1]?[0-9])|(2[0-3])):([0-5]?[0-9])(:[0-5]?[0-9])?)$");
+            if (timeval == null)
+            {
+                return false;
+            }
+            return Regex.IsMatch(timeval, @"^((([0-1]?[0-9])|(2[0-3])):([0-5]?[0-9])(:[0-5]?[0-9])?)$", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>
@@ -1334,7 +1371,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsIp(string ip)
         {
-            return Regex.IsMatch(ip, @"^((2[0-4]\d|25[0-5]|[01]?\d\d?)\.){3}(2[0-4]\d|25[0-5]|[01]?\d\d?)$");
+            if (ip == null)
+            {
+                return false;
+            }
+            return Regex.IsMatch(ip, @"^((2[0-4]\d|25[0-5]|[01]?\d\d?)\.){3}(2[0-4]\d|25[0-5]|[01]?\d\d?)$", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
         /// <summary>
         /// 是否为IP地址
@@ -1343,7 +1384,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsIpSect(string ip)
         {
-            return Regex.IsMatch(ip, @"^((2[0-4]\d|25[0-5]|[01]?\d\d?)\.){2}((2[0-4]\d|25[0-5]|[01]?\d\d?|\*)\.)(2[0-4]\d|25[0-5]|[01]?\d\d?|\*)$");
+            if (ip == null)
+            {
+                return false;
+            }
+            return Regex.IsMatch(ip, @"^((2[0-4]\d|25[0-5]|[01]?\d\d?)\.){2}((2[0-4]\d|25[0-5]|[01]?\d\d?|\*)\.)(2[0-4]\d|25[0-5]|[01]?\d\d?|\*)$", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
 
@@ -1418,7 +1463,7 @@ namespace DotNet.Util
         /// <returns>判断结果</returns>
         public static bool IsDateString(string str)
         {
-            return Regex.IsMatch(str, @"(\d{4})-(\d{1,2})-(\d{1,2})");
+            return str != null && Regex.IsMatch(str, @"(\d{4})-(\d{1,2})-(\d{1,2})", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>
@@ -1428,7 +1473,7 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string RemoveHtml(string content)
         {
-            return Regex.Replace(content, @"<[^>]*>", string.Empty, RegexOptions.IgnoreCase);
+            return Regex.Replace(content, @"<[^>]*>", string.Empty, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>
@@ -1438,8 +1483,8 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string RemoveUnsafeHtml(string content)
         {
-            content = Regex.Replace(content, @"(\<|\s+)o([a-z]+\s?=)", "$1$2", RegexOptions.IgnoreCase);
-            content = Regex.Replace(content, @"(script|frame|form|meta|behavior|style)([\s|:|>])+", "$1.$2", RegexOptions.IgnoreCase);
+            content = Regex.Replace(content, @"(\<|\s+)o([a-z]+\s?=)", "$1$2", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            content = Regex.Replace(content, @"(script|frame|form|meta|behavior|style)([\s|:|>])+", "$1.$2", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             return content;
         }
 
@@ -1460,7 +1505,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsInt(string str)
         {
-            return Regex.IsMatch(str, @"^[0-9]*$");
+            if (str == null)
+            {
+                return false;
+            }
+            return Regex.IsMatch(str, @"^[0-9]*$", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
         /// <summary>
         /// 是否符合
@@ -1545,9 +1594,9 @@ namespace DotNet.Util
                 File.Copy(sourceFileName, destFileName, true);
                 return true;
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                throw e;
+                throw;
             }
         }
 
@@ -1588,9 +1637,9 @@ namespace DotNet.Util
                 File.Delete(targetFileName);
                 File.Copy(backupFileName, targetFileName);
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                throw e;
+                throw;
             }
             return true;
         }
@@ -1640,7 +1689,7 @@ namespace DotNet.Util
             int red, green, blue = 0;
             char[] rgb;
             color = color.TrimStart('#');
-            color = Regex.Replace(color.ToLower(), "[g-zG-Z]", "");
+            color = Regex.Replace(color.ToLowerInvariant(), "[g-zG-Z]", "", RegexOptions.None, TimeSpan.FromSeconds(1));
             switch (color.Length)
             {
                 case 3:
@@ -1715,7 +1764,7 @@ namespace DotNet.Util
                 return false;
 
             //不包含0-9  a-f以外的字符
-            if (!Regex.IsMatch(color, "[^0-9a-f]", RegexOptions.IgnoreCase))
+            if (!Regex.IsMatch(color, "[^0-9a-f]", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
                 return true;
 
             return false;
@@ -1876,7 +1925,7 @@ namespace DotNet.Util
         /// <returns>帖子内容</returns>
         public static string ClearUbb(string sDetail)
         {
-            return Regex.Replace(sDetail, @"\[[^\]]*?\]", string.Empty, RegexOptions.IgnoreCase);
+            return Regex.Replace(sDetail, @"\[[^\]]*?\]", string.Empty, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>
@@ -1988,7 +2037,7 @@ namespace DotNet.Util
         public static string GetRamCode()
         {
             #region
-            return DateTime.Now.ToString("yyyyMMddHHmmssffff");
+            return DateTime.Now.ToString("yyyyMMddHHmmssffff", CultureInfo.InvariantCulture);
             #endregion
         }
         #endregion
@@ -2164,23 +2213,23 @@ namespace DotNet.Util
         {
             if (htmlstring.IsNullOrEmpty()) return "";
             //删除脚本
-            htmlstring = Regex.Replace(htmlstring, @"<script[^>]*?>.*?</script>", "", RegexOptions.IgnoreCase);
+            htmlstring = Regex.Replace(htmlstring, @"<script[^>]*?>.*?</script>", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             //删除HTML
-            htmlstring = Regex.Replace(htmlstring, @"<(.[^>]*)>", "", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"([\r\n])[\s]+", "", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"-->", "", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"<!--.*", "", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(quot|#34);", "\"", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(amp|#38);", "&", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(lt|#60);", "<", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(gt|#62);", ">", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(nbsp|#160);", " ", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(iexcl|#161);", "\xa1", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(cent|#162);", "\xa2", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(pound|#163);", "\xa3", RegexOptions.IgnoreCase);
-            htmlstring = Regex.Replace(htmlstring, @"&(copy|#169);", "\xa9", RegexOptions.IgnoreCase);
+            htmlstring = Regex.Replace(htmlstring, @"<(.[^>]*)>", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"([\r\n])[\s]+", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"-->", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"<!--.*", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(quot|#34);", "\"", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(amp|#38);", "&", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(lt|#60);", "<", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(gt|#62);", ">", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(nbsp|#160);", " ", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(iexcl|#161);", "\xa1", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(cent|#162);", "\xa2", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(pound|#163);", "\xa3", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            htmlstring = Regex.Replace(htmlstring, @"&(copy|#169);", "\xa9", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
-            htmlstring = Regex.Replace(htmlstring, @"&#(\d+);", "", RegexOptions.IgnoreCase);
+            htmlstring = Regex.Replace(htmlstring, @"&#(\d+);", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             htmlstring = htmlstring.Replace("<", "").Replace(">", "").Replace("\r\n", "").Replace("&emsp;", "");
             //非Web环境下 HttpContext.Current 可能为 null，避免空引用
             if (HttpContext.Current != null)
@@ -2527,7 +2576,7 @@ namespace DotNet.Util
                 if (strContent.IndexOf(strSplit) < 0)
                     return new string[] { strContent };
 
-                return Regex.Split(strContent, Regex.Escape(strSplit), RegexOptions.IgnoreCase);
+                return Regex.Split(strContent, Regex.Escape(strSplit), RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             }
             else
                 return new string[0] { };

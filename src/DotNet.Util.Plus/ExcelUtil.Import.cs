@@ -197,19 +197,30 @@ namespace DotNet.Util
                     case CellType.String:
                         return cell.StringCellValue ?? string.Empty;
                     case CellType.Numeric:
-                        try
+                        // 修复 R15-3：NPOI 的 DateCellValue 对任意数值单元格都不抛异常（123 会被当成 1900/5/2），
+                        // 必须先判断日期格式，否则所有数字（数量、金额、电话等）导入后都会变成乱码日期
+                        if (NPOI.SS.UserModel.DateUtil.IsCellDateFormatted(cell))
                         {
-                            //日期格式的数字单元格：DateCellValue 可正常读取，纯数字会抛异常从而回退到数字取值
                             return cell.DateCellValue.ToString();
                         }
-                        catch
-                        {
-                            return cell.NumericCellValue.ToString();
-                        }
+                        return cell.NumericCellValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     case CellType.Boolean:
                         return cell.BooleanCellValue.ToString();
                     case CellType.Formula:
-                        return cell.CellFormula ?? string.Empty;
+                        // 公式单元格取缓存的计算结果，取不到再退回公式文本
+                        switch (cell.CachedFormulaResultType)
+                        {
+                            case CellType.String:
+                                return cell.StringCellValue ?? string.Empty;
+                            case CellType.Numeric:
+                                return NPOI.SS.UserModel.DateUtil.IsCellDateFormatted(cell)
+                                    ? cell.DateCellValue.ToString()
+                                    : cell.NumericCellValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            case CellType.Boolean:
+                                return cell.BooleanCellValue.ToString();
+                            default:
+                                return cell.CellFormula ?? string.Empty;
+                        }
                     default:
                         return cell.ToString() ?? string.Empty;
                 }

@@ -65,7 +65,7 @@ namespace DotNet.Util
         /// <param name="height"></param>
         public void SaveThumbnailImage(int width, int height)
         {
-            switch (Path.GetExtension(_srcFileName).ToLower())
+            switch (Path.GetExtension(_srcFileName).ToLowerInvariant())
             {
                 case ".png":
                     SaveImage(width, height, ImageFormat.Png);
@@ -198,7 +198,7 @@ namespace DotNet.Util
         public static ImageFormat GetFormat(string name)
         {
             var ext = name.Substring(name.LastIndexOf(".") + 1);
-            switch (ext.ToLower())
+            switch (ext.ToLowerInvariant())
             {
                 case "jpg":
                 case "jpeg":
@@ -238,25 +238,28 @@ namespace DotNet.Util
 
             try
             {
-                var g = Graphics.FromImage(b);
-                //设置高质量插值法
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                //设置高质量,低速度呈现平滑程度
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                //清除整个绘图面并以透明背景色填充
-                g.Clear(Color.Transparent);
-                if (width < height)
-                    g.DrawImage(image, new Rectangle(0, 0, newSize, newSize), new Rectangle(0, (height - width) / 2, width, width), GraphicsUnit.Pixel);
-                else
-                    g.DrawImage(image, new Rectangle(0, 0, newSize, newSize), new Rectangle((width - height) / 2, 0, height, height), GraphicsUnit.Pixel);
+                // 修复 R15-13：Graphics 用 using 释放
+                using (var g = Graphics.FromImage(b))
+                {
+                    //设置高质量插值法
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    //设置高质量,低速度呈现平滑程度
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    //清除整个绘图面并以透明背景色填充
+                    g.Clear(Color.Transparent);
+                    if (width < height)
+                        g.DrawImage(image, new Rectangle(0, 0, newSize, newSize), new Rectangle(0, (height - width) / 2, width, width), GraphicsUnit.Pixel);
+                    else
+                        g.DrawImage(image, new Rectangle(0, 0, newSize, newSize), new Rectangle((width - height) / 2, 0, height, height), GraphicsUnit.Pixel);
+                }
 
-                SaveImage(b, newFileName, GetCodecInfo("image/" + GetFormat(newFileName).ToString().ToLower()));
+                SaveImage(b, newFileName, GetCodecInfo("image/" + GetFormat(newFileName).ToString().ToLowerInvariant()));
             }
             catch (Exception e)
             {
                 LogUtil.WriteException(e);
-                throw e;
+                throw;
             }
             finally
             {
@@ -314,7 +317,7 @@ namespace DotNet.Util
                 catch (Exception e)
                 {
                     LogUtil.WriteException(e);
-                    throw e;
+                    throw;
                 }
                 finally
                 {
@@ -453,25 +456,27 @@ namespace DotNet.Util
                 var b = new Bitmap(towidth, toheight);
                 try
                 {
-                    //新建一个画板
-                    var g = Graphics.FromImage(b);
-                    //设置高质量插值法
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    //设置高质量,低速度呈现平滑程度
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    //清空画布并以透明背景色填充
-                    g.Clear(Color.White);
-                    //g.Clear(Color.Transparent);
-                    //在指定位置并且按指定大小绘制原图片的指定部分
-                    g.DrawImage(originalImage, new Rectangle(0, 0, towidth, toheight), new Rectangle(x, y, ow, oh), GraphicsUnit.Pixel);
+                    //新建一个画板（修复 R15-13：Graphics 用 using 释放）
+                    using (var g = Graphics.FromImage(b))
+                    {
+                        //设置高质量插值法
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        //设置高质量,低速度呈现平滑程度
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        //清空画布并以透明背景色填充
+                        g.Clear(Color.White);
+                        //g.Clear(Color.Transparent);
+                        //在指定位置并且按指定大小绘制原图片的指定部分
+                        g.DrawImage(originalImage, new Rectangle(0, 0, towidth, toheight), new Rectangle(x, y, ow, oh), GraphicsUnit.Pixel);
+                    }
 
-                    SaveImage(b, newPhysicalFileName, GetCodecInfo("image/" + GetFormat(newPhysicalFileName).ToString().ToLower()), pis: pis);
+                    SaveImage(b, newPhysicalFileName, GetCodecInfo("image/" + GetFormat(newPhysicalFileName).ToString().ToLowerInvariant()), pis: pis);
                 }
                 catch (Exception e)
                 {
                     LogUtil.WriteException(e);
-                    throw e;
+                    throw;
                 }
                 finally
                 {
@@ -482,7 +487,7 @@ namespace DotNet.Util
             catch (Exception e)
             {
                 LogUtil.WriteException(e);
-                throw e;
+                throw;
             }
         }
         #endregion
@@ -517,15 +522,18 @@ namespace DotNet.Util
                     g.Clear(Color.Transparent);
                     //在指定位置并且按指定大小绘制原图片的指定部分
                     g.DrawImage(originalImage, new Rectangle(0, 0, cropWidth, cropHeight), x, y, cropWidth, cropHeight, GraphicsUnit.Pixel);
-                    Image displayImage = new Bitmap(b, maxWidth, maxHeight);
-                    SaveImage(displayImage, newFileName, GetCodecInfo("image/" + GetFormat(newFileName).ToString().ToLower()));
-                    return true;
                 }
+                // 修复 R15-13：displayImage 用 using 释放（原实现未释放）
+                using (var displayImage = new Bitmap(b, maxWidth, maxHeight))
+                {
+                    SaveImage(displayImage, newFileName, GetCodecInfo("image/" + GetFormat(newFileName).ToString().ToLowerInvariant()));
+                }
+                return true;
             }
             catch (Exception e)
             {
                 LogUtil.WriteException(e);
-                throw e;
+                throw;
             }
             finally
             {
@@ -563,12 +571,21 @@ namespace DotNet.Util
             request.Method = "GET";
             request.ContentLength = 0;
             request.Timeout = 20000;
-            HttpWebResponse response = null;
-
             try
             {
-                response = (HttpWebResponse)request.GetResponse();
-                return response.GetResponseStream();
+                // 修复 R15-13：把响应内容复制到独立 MemoryStream 后再释放 HttpWebResponse，避免连接/响应对象泄漏
+                using (var response = (HttpWebResponse)request.GetResponse())
+                using (var responseStream = response.GetResponseStream())
+                {
+                    if (responseStream == null)
+                    {
+                        return null;
+                    }
+                    var memoryStream = new MemoryStream();
+                    responseStream.CopyTo(memoryStream);
+                    memoryStream.Position = 0;
+                    return memoryStream;
+                }
             }
             catch
             {

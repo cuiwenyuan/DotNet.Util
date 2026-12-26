@@ -482,12 +482,12 @@ namespace DotNet.Business
                 row["Description"] = dr[i]["Description"].ToString();
                 row["Enabled"] = dr[i]["Enabled"].ToInt();
                 row["Deleted"] = dr[i]["Deleted"].ToInt();
-                if (DateTime.TryParse(dr[i]["CreateTime"].ToString(), out var createTime))
+                if (DateTime.TryParse(dr[i]["CreateTime"].ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var createTime) || DateTime.TryParse(dr[i]["CreateTime"].ToString(), out createTime))
                 {
                     row["CreateTime"] = createTime;
                 }
                 row["CreateBy"] = dr[i]["CreateBy"].ToString();
-                if (DateTime.TryParse(dr[i]["UpdateTime"].ToString(), out var updateTime))
+                if (DateTime.TryParse(dr[i]["UpdateTime"].ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var updateTime) || DateTime.TryParse(dr[i]["UpdateTime"].ToString(), out updateTime))
                 {
                     row["UpdateTime"] = updateTime;
                 }

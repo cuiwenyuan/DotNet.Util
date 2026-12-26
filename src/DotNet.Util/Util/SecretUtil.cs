@@ -25,6 +25,10 @@ namespace DotNet.Util
         /// <returns>安全的参数</returns>
         public static string SqlSafe(string inputValue)
         {
+            if (inputValue == null)
+            {
+                return null;
+            }
             inputValue = inputValue.Replace("'", "''");
             // value = value.Replace("%", "'%");
             return inputValue;
@@ -110,11 +114,17 @@ namespace DotNet.Util
         {
             var result = false;
 
-            var signedData = Convert.FromBase64String(sign);
-            var byteConverter = Encoding.UTF8;
-            var buffer = byteConverter.GetBytes(dataToVerify);
+            // 修复 R15：非法 base64 的 sign/publicKey 原实现会在 try 外抛出 FormatException（而非返回 false）；
+            // 空参数也会抛 ArgumentNullException
+            if (dataToVerify == null || sign.IsNullOrEmpty() || publicKey.IsNullOrEmpty())
+            {
+                return false;
+            }
             try
             {
+                var signedData = Convert.FromBase64String(sign);
+                var byteConverter = Encoding.UTF8;
+                var buffer = byteConverter.GetBytes(dataToVerify);
                 using var cryptoServiceProvider = new RSACryptoServiceProvider();
                 cryptoServiceProvider.ImportCspBlob(Convert.FromBase64String(publicKey));
                 using (var sha256 = SHA256.Create())
@@ -127,6 +137,11 @@ namespace DotNet.Util
                     using var sha1 = new SHA1CryptoServiceProvider();
                     result = cryptoServiceProvider.VerifyData(buffer, sha1, signedData);
                 }
+            }
+            catch (FormatException e)
+            {
+                System.Diagnostics.Debug.WriteLine(e.Message);
+                return false;
             }
             catch (CryptographicException e)
             {
@@ -792,7 +807,7 @@ namespace DotNet.Util
             {
                 return 0;
             }
-            var mc = Regex.Matches(str, cp);
+            var mc = Regex.Matches(str, cp, RegexOptions.None, TimeSpan.FromSeconds(1));
             return mc.Count;
         }
 

@@ -449,7 +449,7 @@ namespace DotNet.Util
         /// <returns>日期对象</returns>
         public static DateTime ToDate(string strInput)
         {
-            if (DateTime.TryParse(strInput, out var oDateTime) || DateTime.TryParse(strInput, CultureInfo.InvariantCulture, DateTimeStyles.None, out oDateTime))
+            if (DateTime.TryParse(strInput, CultureInfo.InvariantCulture, DateTimeStyles.None, out var oDateTime) || DateTime.TryParse(strInput, out oDateTime))
             {
                 return oDateTime;
             }
@@ -476,7 +476,7 @@ namespace DotNet.Util
 
             try
             {
-                switch (strFormat.ToUpper())
+                switch (strFormat.ToUpperInvariant())
                 {
                     case "SHORTDATE":
                         strDate = oDateTime.ToShortDateString();
@@ -485,7 +485,8 @@ namespace DotNet.Util
                         strDate = oDateTime.ToLongDateString();
                         break;
                     default:
-                        strDate = oDateTime.ToString(strFormat);
+                        // 修复 R15：格式化固定 InvariantCulture，避免 th-TH 等非公历区域性输出佛历年
+                        strDate = oDateTime.ToString(strFormat, CultureInfo.InvariantCulture);
                         break;
                 }
             }

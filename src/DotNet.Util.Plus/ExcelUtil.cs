@@ -81,7 +81,7 @@ namespace DotNet.Util
                 }
                 // 修复：原 Replace(".", ...) 会替换路径中所有点（含目录/版本号/扩展名），且日期分量被整数相加后丢失。
                 // 改为仅取文件名（无扩展名）+ 时间戳，生成唯一且合法的 HTML 文件名。
-                var timeStamp = DateTime.Now.ToString("yyyyMMddHH");
+                var timeStamp = DateTime.Now.ToString("yyyyMMddHH", System.Globalization.CultureInfo.InvariantCulture);
                 var htmlFileName = Path.GetFileNameWithoutExtension(excelFilePath) + timeStamp;
                 var htmlFile = HttpContext.Current.Server.MapPath("/") + excelPreviewFolder + "/" + htmlFileName + ".html";
                 //输出的html文件   需创建对应的文件目录  这里是根目录下的doc文件夹
@@ -126,7 +126,7 @@ namespace DotNet.Util
                 {
                     safeSheetName = "Sheet";
                 }
-                var fileName = safeSheetName + "-" + DateTime.Now.ToString("yyyyMMddHHmmssfff") + ".xls"; // 文件名称
+                var fileName = safeSheetName + "-" + DateTime.Now.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture) + ".xls"; // 文件名称
                 var urlPath = "UpFiles/ExcelFiles/" + fileName; // 文件下载的URL地址，供给前台下载
                 var filePath = HttpContext.Current.Server.MapPath("\\" + urlPath); // 文件路径
 
@@ -245,7 +245,7 @@ namespace DotNet.Util
                 }
                 var extension = Path.GetExtension(originalFileName);
                 var baseName = Path.GetFileNameWithoutExtension(originalFileName);
-                var fileName = baseName + "-" + DateTime.Now.ToString("yyyyMMddHHmmssfff") + extension;
+                var fileName = baseName + "-" + DateTime.Now.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture) + extension;
                 var filePath = Path.Combine(HttpContext.Current.Server.MapPath("~/UpFiles/ExcelFiles"), fileName);
                 var directoryName = Path.GetDirectoryName(filePath);
                 if (directoryName != null && !Directory.Exists(directoryName))

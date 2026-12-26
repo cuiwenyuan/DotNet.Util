@@ -150,16 +150,19 @@ namespace DotNet.Util
                 hr.UserAgent = "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)";
                 hr.Method = "GET";
                 hr.Timeout = 30 * 60 * 1000;
-                var hs = hr.GetResponse();
-                var sr = hs.GetResponseStream();
-                var ser = new StreamReader(sr, Encoding.UTF8);
-                var returnMessage = ser.ReadToEnd();
+                // 修复 R15：HttpWebResponse/StreamReader 原实现未释放（异常与正常路径均泄漏连接）
+                string returnMessage;
+                using (var hs = hr.GetResponse())
+                using (var sr = hs.GetResponseStream())
+                using (var ser = new StreamReader(sr, Encoding.UTF8))
+                {
+                    returnMessage = ser.ReadToEnd();
+                }
 
                 error = MessageHandle(returnMessage, out string messageCode);
-
                 var message = error + Environment.NewLine + returnMessage + Environment.NewLine + url;
 
-                if (messageCode.Equals("OK"))
+                if (string.Equals(messageCode, "OK", StringComparison.OrdinalIgnoreCase))
                 {
                     result = true;
                     LogUtil.WriteLog(message, "Sms", "Success");

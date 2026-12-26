@@ -398,7 +398,7 @@ namespace DotNet.Util
         public static string[] SplitMobile(string mobiles, bool mobileOnly = true, bool distinct = true)
         {
             // 把常用的风格符号都用上，全角半角的
-            mobiles = Regex.Replace(mobiles.Trim(), "\\s+", " ");
+            mobiles = Regex.Replace(mobiles.Trim(), "\\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1));
             var mobile = mobiles.Replace("\r\n", "\r").Replace("，", ",").Replace("；", ",").Replace(";", ",")
                 .Split(' ');
             var mobileList = new List<string>();
@@ -698,7 +698,7 @@ namespace DotNet.Util
             {
                 return "";
             }
-            if (Regex.IsMatch(email, @"\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*"))//如果是邮件地址
+            if (Regex.IsMatch(email, @"\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*", RegexOptions.None, TimeSpan.FromSeconds(1)))//如果是邮件地址
             {
                 var suffixLen = email.Length - email.LastIndexOf('@');
                 return HideSensitiveInfo(email, left, suffixLen, false);

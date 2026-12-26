@@ -58,8 +58,9 @@ namespace DotNet.Util
         /// <param name="fileName">文件名</param>
         public static void ExportXlsByNpoi(DataTable dt, Dictionary<string, string> fieldList, string fileName)
         {
-            var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write);
-            var ms = new MemoryStream();
+            // 修复 R15：FileStream/MemoryStream 原实现未释放（异常路径泄漏文件句柄）
+            using var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write);
+            using var ms = new MemoryStream();
             //创建工作簿
             var workbook = new HSSFWorkbook();
             //创建表
@@ -118,7 +119,7 @@ namespace DotNet.Util
                                 dataRow.CreateCell(i).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[i]) ? "" : dr[i]));
                                 break;
                             case "System.DateTime":
-                                dataRow.CreateCell(i).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[i]) ? "" : DateTime.TryParse(dr[i].ToString(), out var cellValue) ? cellValue.ToString(BaseSystemInfo.DateTimeFormat) : ""));
+                                dataRow.CreateCell(i).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[i]) ? "" : dr[i] is DateTime dateValue ? dateValue.ToString(BaseSystemInfo.DateTimeFormat, System.Globalization.CultureInfo.InvariantCulture) : ""));
                                 break;
                             case "System.Int16":
                             case "System.Int32":
@@ -152,7 +153,7 @@ namespace DotNet.Util
                                             );
                                         break;
                                     case "System.DateTime":
-                                        dataRow.CreateCell(j).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[field.Key]) ? "" : DateTime.TryParse(dr[field.Key].ToString(), out var cellValue) ? cellValue.ToString(BaseSystemInfo.DateTimeFormat) : ""));
+                                        dataRow.CreateCell(j).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[field.Key]) ? "" : dr[field.Key] is DateTime dateValue ? dateValue.ToString(BaseSystemInfo.DateTimeFormat, System.Globalization.CultureInfo.InvariantCulture) : ""));
                                         break;
                                     case "System.Int16":
                                     case "System.Int32":
@@ -207,8 +208,9 @@ namespace DotNet.Util
         /// <param name="squarePicture">是否方形图</param>
         public static void ExportXlsxByNpoi(DataTable dt, Dictionary<string, string> fieldList, string fileName, bool exportPicture = false, bool squarePicture = false)
         {
-            var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write);
-            var ms = new MemoryStream();
+            // 修复 R15：FileStream/MemoryStream 原实现未释放（异常路径泄漏文件句柄）
+            using var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write);
+            using var ms = new MemoryStream();
             //创建工作簿
             var workbook = new XSSFWorkbook();
             //创建表
@@ -303,7 +305,7 @@ namespace DotNet.Util
                                     }
                                     break;
                                 case "System.DateTime":
-                                    dataRow.CreateCell(i).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[i]) ? "" : DateTime.TryParse(dr[i].ToString(), out var cellValue) ? cellValue.ToString(BaseSystemInfo.DateTimeFormat) : ""));
+                                    dataRow.CreateCell(i).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[i]) ? "" : dr[i] is DateTime dateValue ? dateValue.ToString(BaseSystemInfo.DateTimeFormat, System.Globalization.CultureInfo.InvariantCulture) : ""));
                                     break;
                                 case "System.Int16":
                                 case "System.Int32":
@@ -375,7 +377,7 @@ namespace DotNet.Util
                                         }
                                         break;
                                     case "System.DateTime":
-                                        dataRow.CreateCell(i).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[field.Key]) ? "" : DateTime.TryParse(dr[field.Key].ToString(), out var cellValue) ? cellValue.ToString(BaseSystemInfo.DateTimeFormat) : ""));
+                                        dataRow.CreateCell(i).SetCellValue(Convert.ToString(Convert.IsDBNull(dr[field.Key]) ? "" : dr[field.Key] is DateTime dateValue ? dateValue.ToString(BaseSystemInfo.DateTimeFormat, System.Globalization.CultureInfo.InvariantCulture) : ""));
                                         break;
                                     case "System.Int16":
                                     case "System.Int32":

@@ -357,12 +357,22 @@ namespace DotNet.Util
             {
                 case CurrentDbType.Access:
                 case CurrentDbType.SqlServer:
-                    if (!result.IsNullOrEmpty())
+                    // 修复 R15-7：原实现 result 恒为空串，永远只返回 " + "，完全忽略传入的 values；
+                    // 与基类 DbHelper.PlusSign 及 SqlHelper 保持一致：a + b + c
+                    var sb = PoolUtil.StringBuilder.Get();
+                    foreach (var t in values)
                     {
-                        result = result.Substring(0, result.Length - 3);
+                        sb.Append(t);
+                        sb.Append(" + ");
+                    }
+                    if (sb.Length > 0)
+                    {
+                        result = sb.ToString(0, sb.Length - 3);
+                        sb.Return(false);
                     }
                     else
                     {
+                        sb.Return(false);
                         result = " + ";
                     }
                     break;

@@ -77,11 +77,11 @@ namespace DotNet.Business
 
                     json = decoder.Decode(token, BaseSystemInfo.JwtSecret, verify: true);
                     var payload = decoder.DecodeToObject<IDictionary<string, object>>(token, BaseSystemInfo.JwtSecret, verify: true);
-                    if (payload.ContainsKey("userId"))
+                    if (payload != null && payload.ContainsKey("userId"))
                     {
                         userId = payload["userId"].ToInt();
                     }
-                    if (payload.ContainsKey("openId"))
+                    if (payload != null && payload.ContainsKey("openId"))
                     {
                         openId = payload["openId"].ToString();
                     }
@@ -95,9 +95,10 @@ namespace DotNet.Business
                 {
                     LogUtil.WriteLog("Token has invalid signature");
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    LogUtil.WriteLog("Token is empty");
+                    // 修复 R15：原日志固定写 "Token is empty"，格式错误/密钥为空等其他异常会误导排查
+                    LogUtil.WriteLog("Token decode failed: " + ex.Message);
                 }
             }
 
