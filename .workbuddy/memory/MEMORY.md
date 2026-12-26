@@ -21,6 +21,7 @@
 - **2026-12-16 实测基线**：`dotnet test -f net8.0` → **1225 通过 / 111 失败 / 1 跳过 / 共 1337**，约 4~5 s。
   111 个失败**全部**是 IntegrationTests（`DbUtilMethod`/`DbUtilQuery`/`DbUtilWrite`/`DbUtilAdvanced`/`DbHelper`/`SqlServerTestFixture`/`RedisUtil`/`QqwryUtil`），无外部依赖必 FAIL（预期）。
   偶发 112 失败（多 1 个非集成用例）= flaky，**重跑即恢复**；改动只是编译期标注时别误判成回归。
+- **2026-12-26 第 16 轮基线**：net8.0 非集成全量 **1358/1358**（5 s）；`DbUtil.IsSelectStatement` 已公开，分页子查询判定统一走它。
 - `IntegrationTests`（SQL Server/Redis/QQWry）无外部依赖必 FAIL（预期）。SQL Server 集成可用（本机 1433 实测为 10.50.6000 = SQL Server 2008 R2，不支持 OFFSET/FETCH；Windows 集成免密）：`export DUP_TEST_SQLSERVER='Server=127.0.0.1,1433;Database=master;Trusted_Connection=True;TrustServerCertificate=True;'`
 - flaky 判据：失败点轮换=并行竞争。`HttpUtilTests`（临时端口，`WebException:(410)Gone`，单跑 8/8）、`CacheUtilTests.RemoveByRegex`（共享静态缓存，单跑 3/3）。
 - net48 勿一次跑整个 Db 命名空间（217 例）→ SIGTERM + stdout 空 + 退出码 1；net48 验证拆 filter（net8.0 无限制）。
