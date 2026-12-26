@@ -487,6 +487,10 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool DownloadPicture(string pictureUrl, out string filePath, string folder = "WeChat", string fileName = null, string fileExtension = ".png", int timeOut = -1)
         {
+            // 修复 R12-4：禁止绝对路径与 '..' 段越出应用根目录（folder/fileName 可能为外部输入）
+            EnsureSafeRelativePath(folder, nameof(folder));
+            EnsureSafeRelativePath(fileName, nameof(fileName));
+
             if (fileName.IsNullOrEmpty())
             {
                 fileName = DateTime.Now.ToString("yyyyMMddHHmmssffff");
@@ -522,6 +526,18 @@ namespace DotNet.Util
             }
             return result;
         }
+
+        private static void EnsureSafeRelativePath(string part, string paramName)
+        {
+            if (part.IsNullOrEmpty()) return;
+            var normalized = part.Replace('\\', '/');
+            if (Path.IsPathRooted(part) || normalized.StartsWith("/", StringComparison.Ordinal)
+                || normalized.Split('/').Any(segment => segment == ".."))
+            {
+                throw new ArgumentException("路径不能为绝对路径或包含 '..' 段", paramName);
+            }
+        }
+
         private static bool SaveBinaryFile(WebResponse response, string savePath)
         {
             var result = false;
@@ -563,40 +579,31 @@ namespace DotNet.Util
         /// <returns></returns>
         public static async Task<string> HttpPostAsync(string url, string postData = null, string contentType = null, int timeOut = 30, Dictionary<string, string> headers = null)
         {
-            try
+            // 修复 R12-2：不再把异常消息当响应正文返回（与同步 Get/Post 一致，异常直接抛给调用方）
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.Method = "POST";
+            if (!contentType.IsNullOrEmpty())
             {
-                var request = (HttpWebRequest)WebRequest.Create(url);
-                request.Method = "POST";
-                if (!contentType.IsNullOrEmpty())
-                {
-                    request.ContentType = contentType;
-                }
-                if (headers != null)
-                {
-                    foreach (var header in headers)
-                        request.Headers[header.Key] = header.Value;
-                }
-                request.Timeout = timeOut * 1000;
-
-                var bytes = Encoding.UTF8.GetBytes(postData ?? "");
-                using (var sendStream = await request.GetRequestStreamAsync())
-                {
-                    await sendStream.WriteAsync(bytes, 0, bytes.Length);
-                }
-
-                using (var response = (HttpWebResponse)await request.GetResponseAsync())
-                {
-                    using (var sr = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
-                    {
-                        return await sr.ReadToEndAsync();
-                    }
-                }
+                request.ContentType = contentType;
             }
-            catch (Exception ex)
+            if (headers != null)
             {
-                return ex.Message;
+                foreach (var header in headers)
+                    request.Headers[header.Key] = header.Value;
+            }
+            request.Timeout = timeOut * 1000;
+
+            var bytes = Encoding.UTF8.GetBytes(postData ?? "");
+            using (var sendStream = await request.GetRequestStreamAsync())
+            {
+                await sendStream.WriteAsync(bytes, 0, bytes.Length);
             }
 
+            using (var response = (HttpWebResponse)await request.GetResponseAsync())
+            using (var sr = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+            {
+                return await sr.ReadToEndAsync();
+            }
         }
         /// <summary>
         /// HttpGetAsync
@@ -606,25 +613,17 @@ namespace DotNet.Util
         /// <returns></returns>
         public static async Task<string> HttpGetAsync(string url, Dictionary<string, string> headers = null)
         {
-            try
+            // 修复 R12-2：不再把异常消息当响应正文返回，异常直接抛给调用方
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            if (headers != null)
             {
-                var request = (HttpWebRequest)WebRequest.Create(url);
-                if (headers != null)
-                {
-                    foreach (var header in headers)
-                        request.Headers[header.Key] = header.Value;
-                }
-                using (var response = (HttpWebResponse)await request.GetResponseAsync())
-                {
-                    using (var sr = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
-                    {
-                        return await sr.ReadToEndAsync();
-                    }
-                }
+                foreach (var header in headers)
+                    request.Headers[header.Key] = header.Value;
             }
-            catch (Exception ex)
+            using (var response = (HttpWebResponse)await request.GetResponseAsync())
+            using (var sr = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
             {
-                return ex.Message;
+                return await sr.ReadToEndAsync();
             }
         }
 #endif

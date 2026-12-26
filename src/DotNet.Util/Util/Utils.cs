@@ -2625,7 +2625,22 @@ namespace DotNet.Util
             // 修复 R11-7：~ 代表应用根目录，用 PathHelper.CombinePath 按当前 OS 规范拼接，
             // 不再硬编码 "\" 或把 "~" 当作字面目录（Linux 下反斜杠不是分隔符）
             var relativePath = (virtualPath ?? string.Empty).TrimStart('~').TrimStart('/', '\\');
-            return Path.GetFullPath(PathHelper.CombinePath(AppDomain.CurrentDomain.BaseDirectory, relativePath));
+            var baseFullPath = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
+            var fullPath = Path.GetFullPath(PathHelper.CombinePath(baseFullPath, relativePath));
+            // 修复 R12-5：阻止 '..' 越出应用根目录
+            var comparison = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+                ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (string.Equals(fullPath, baseFullPath, comparison))
+            {
+                return baseFullPath;
+            }
+            var baseWithSeparator = baseFullPath.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
+                ? baseFullPath : baseFullPath + Path.DirectorySeparatorChar;
+            if (!fullPath.StartsWith(baseWithSeparator, comparison))
+            {
+                throw new ArgumentException("路径不能越出应用根目录", nameof(virtualPath));
+            }
+            return fullPath;
 #endif
         }
     }

@@ -68,6 +68,11 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - `FileLogUtil` 后台写线程对单条日志处理加兜底 catch，避免路径解析/目录创建异常永久终止写线程；写盘失败的错误日志带标记，防止持续失败时自喂循环无限入队。
   - `VerifyCodeImage.CreateImageOnPage` 补齐 netstandard/net5+ 分支（写入 `Response.Body` 并规范 `using` 释放）；`Utils.GetMapPath` 与 `LogUtil` 去掉硬编码 `"\\"`，用 `PathHelper.CombinePath` 跨平台拼接并把 `~` 解析为应用根目录；`PathProvider.MapPath` 去除前导分隔符防止绝对路径覆盖 `WebRootPath`。
   - `RegistryUtil` 与 `MachineInfo` 及时 Dispose `RegistryKey` / WMI 对象与集合句柄。
+- **第 12 轮复查修复**：
+  - **行为变更**：`HttpUtil.HttpGetAsync` / `HttpPostAsync` 不再捕获异常并把 `ex.Message` 当作响应正文返回，改为与同步 `Get`/`Post` 一致直接抛给调用方（原 netstandard2.0/2.1 及本轮启用的 net6/8/10 均受影响；调用方需用 try/catch 处理网络/URI 异常）。
+  - `BaseSystemInfo.GetNewOpenId` 改为后台线程并捕获异常记录日志，避免网络异常终止进程或前台线程阻塞退出；`BaseSystemInfo.AppIco` 改用 `PathHelper.CombinePath` 取代硬编码 `"\\"`。
+  - `HttpUtil.DownloadPicture` 与 `Utils.GetMapPath` 拒绝绝对路径及 `..` 段越出应用根目录。
+  - `JsonUtil.DataTableToJson` 的 `\/Date(ms)\/` 正则替换改用 `JsonConvert.ToString` 输出带引号且转义的合法 JSON 字符串。
 
 ## [1.2.2026.918] - 2026-09-18
 

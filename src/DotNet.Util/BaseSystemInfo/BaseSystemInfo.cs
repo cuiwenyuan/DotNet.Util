@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Specialized;
+using System.IO;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -122,7 +123,8 @@ namespace DotNet.Util
         /// <summary>
         /// 系统图标文件
         /// </summary>
-        public static string AppIco = "Resources\\Form.ico";
+        // 修复 R12-4：跨平台路径拼接，取代硬编码反斜杠
+        public static string AppIco = PathHelper.CombinePath("Resources", "Form.ico");
 
         /// <summary>
         /// RegistryKey、Configuration、UserConfig 注册表或者配置文件获取参数
@@ -162,7 +164,22 @@ namespace DotNet.Util
         /// </summary>
         public static void GetNewOpenId()
         {
-            var thread = new Thread(CreateOpenId);
+            // 修复 R12-1：后台线程 + 异常保护，避免网络异常成为未处理异常终止进程，
+            // 或前台线程超时阻塞进程退出
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    CreateOpenId();
+                }
+                catch (Exception ex)
+                {
+                    LogUtil.WriteException(ex, "BaseSystemInfo.GetNewOpenId failed");
+                }
+            })
+            {
+                IsBackground = true
+            };
             thread.Start();
         }
     }
