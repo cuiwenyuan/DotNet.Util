@@ -353,3 +353,6 @@ MigrationBackup/
 # 与标准 [Bb]in/、[Oo]bj/ 同类，均为可再生的构建产物，不应纳入版本控制
 verify_obj/
 verify_bin/
+
+# 本地临时验证/测试目录
+.workbuddy/tmp_*

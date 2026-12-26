@@ -11,6 +11,31 @@ namespace DotNet.Util.Tests.Db
     [Collection(CompatibilitySwitchTestCollection.Name)]
     public class ReviewFixTests
     {
+        [Theory]
+        [InlineData("UserSelectList", "UserSelectList")]
+        [InlineData("dbo.UserSelectList", "dbo.UserSelectList")]
+        [InlineData("SelectLog", "SelectLog")]
+        [InlineData("select_orders", "select_orders")]
+        [InlineData("[UserSelect]", "[UserSelect]")]
+        [InlineData("sys.objects", "sys.objects")]
+        [InlineData("(SELECT Id FROM Users)", "(SELECT Id FROM Users)")]
+        [InlineData("(SELECT Id FROM Users) T", "(SELECT Id FROM Users) T")]
+        [InlineData("SELECT * FROM UserSelectList", "(SELECT * FROM UserSelectList)")]
+        [InlineData("  select Id from Users", "(  select Id from Users)")]
+        [InlineData("SELECT(Id) FROM Users", "(SELECT(Id) FROM Users)")]
+        [InlineData("WITH Cte AS (SELECT 1 AS Id) SELECT Id FROM Cte", "(WITH Cte AS (SELECT 1 AS Id) SELECT Id FROM Cte)")]
+        public void ToTableName_OnlyWrapsRealSelectStatements_NotTableNamesContainingSelect(string input, string expected)
+        {
+            Assert.Equal(expected, input.ToTableName());
+        }
+
+        [Fact]
+        public void ToTableName_NullOrEmpty_ReturnsUnchanged()
+        {
+            Assert.Null(((string)null).ToTableName());
+            Assert.Equal(string.Empty, string.Empty.ToTableName());
+        }
+
         [Fact]
         public void Fill_Failure_LeavesCallerTableUnchanged()
         {

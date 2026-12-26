@@ -64,7 +64,7 @@ int affected = DbUtil.ExecuteNonQuery(
 ## 分页兼容开关与生命周期注意 / Compatibility Notes
 
 - **分页模式**：默认 `BaseSystemInfo.EnableSqlServerOffsetFetch = false`（全部 SQL Server 版本走 `ROW_NUMBER`）。设为 `true` 后，SQL Server 2012+（主版本 ≥ 11）自动改用 `OFFSET/FETCH`，更低版本或版本探测失败仍回退 `ROW_NUMBER`。
-- **配置键**：支持在 `AppSettings` 或 `UserConfig` XML 中通过同名键 `EnableSqlServerOffsetFetch` 设置，调用 `BaseConfiguration.GetSetting()` 生效（`UserConfig` 模式建议先设 `BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig`）。
+- **配置键**：支持在 `AppSettings` 或 `UserConfig` XML 中通过同名键 `EnableSqlServerOffsetFetch` 设置，调用 `BaseConfiguration.GetSetting()` 生效。使用 `UserConfig` XML 时可直接在 `AppSettings` 配 `<add key="ConfigurationFrom" value="UserConfig"/>`（首次 `GetSetting()` 即生效）或代码先设 `BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig`。
 - **`ExecuteReader` 返回值**：`DbHelper.ExecuteReader` 返回包装器 `OwnedDataReader`，方法签名为 `IDataReader`，请按 `IDataReader` / `DbDataReader` 使用（不要强转为 `SqlDataReader`），并在用完后及时关闭/释放 reader。
 
 > 更多 API 详见各类型随包提供的 XML 文档注释（IntelliSense）。

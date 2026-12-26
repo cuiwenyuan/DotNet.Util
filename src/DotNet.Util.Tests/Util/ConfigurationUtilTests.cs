@@ -118,6 +118,31 @@ namespace DotNet.Util.Tests.Util
         }
 
         [Fact]
+        public void PreloadConfigurationFrom_AppliesAppSettingsValue_AndKeepsCurrentWhenNull()
+        {
+            var prev = BaseSystemInfo.ConfigurationFrom;
+            var method = typeof(BaseConfiguration).GetMethod("PreloadConfigurationFrom", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(method);
+            try
+            {
+                BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.Configuration;
+                method.Invoke(null, new object[] { "UserConfig" });
+                Assert.Equal(ConfigurationCategory.UserConfig, BaseSystemInfo.ConfigurationFrom);
+
+                // null 表示 AppSettings 未配置该键：保持代码已设或默认的来源不变
+                method.Invoke(null, new object[] { null });
+                Assert.Equal(ConfigurationCategory.UserConfig, BaseSystemInfo.ConfigurationFrom);
+
+                method.Invoke(null, new object[] { "Configuration" });
+                Assert.Equal(ConfigurationCategory.Configuration, BaseSystemInfo.ConfigurationFrom);
+            }
+            finally
+            {
+                BaseSystemInfo.ConfigurationFrom = prev;
+            }
+        }
+
+        [Fact]
         public void GetMailConfig_NoConfig_DoesNotThrow()
         {
             var ex = Record.Exception(() => ConfigurationUtil.GetMailConfig());

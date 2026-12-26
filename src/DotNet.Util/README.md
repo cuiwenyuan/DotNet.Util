@@ -49,7 +49,7 @@ string trimmed = Utils.ClearLastChar("a,b,c,");   // -> "a,b,c"
 ## 常用全局开关 / Compatibility Switches
 
 - `BaseSystemInfo.UseInvariantCultureForConvertToString`（默认 `false`）：设为 `true` 后 `BaseUtil.ConvertToString` 按固定区域性格式（`InvariantCulture`）转换非字符串值；也可通过配置键 `UseInvariantCultureForConvertToString` 在 `AppSettings` 或 `UserConfig` XML 中设置。
-- 配置生效说明：代码显式传连接串打开数据库时，请在启动代码主动调用一次 `BaseConfiguration.GetSetting()`；若开关放在 `UserConfig` XML 中，请先设置 `BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig` 再调用 `GetSetting()`。
+- 配置生效说明：代码显式传连接串打开数据库时，请在启动代码主动调用一次 `BaseConfiguration.GetSetting()`。若开关放在 `UserConfig` XML 中（默认读取启动路径下的 `{LogonTo}.xml`，`LogonTo` 默认 `Config`），可直接在 `AppSettings` 配置 `<add key="ConfigurationFrom" value="UserConfig"/>`（`GetSetting()` 入口会先预读该键切换来源，首次调用即加载 XML），也可代码先设 `BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig` 再调 `GetSetting()`。
 
 > 更多 API 详见各类型随包提供的 XML 文档注释（IntelliSense）。
 

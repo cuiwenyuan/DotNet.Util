@@ -3,6 +3,7 @@
 //-----------------------------------------------------------------
 
 using System;
+using System.Configuration;
 
 namespace DotNet.Util
 {
@@ -71,6 +72,9 @@ namespace DotNet.Util
         /// </summary>
         public static void GetSetting()
         {
+            // 预读 AppSettings 中的 ConfigurationFrom，保证仅通过配置键指定来源时首次 GetSetting() 就按目标来源读取
+            PreloadConfigurationFrom(ConfigurationManager.AppSettings["ConfigurationFrom"]);
+
             // 读取配置文件
             if (BaseSystemInfo.ConfigurationFrom == ConfigurationCategory.Configuration)
             {
@@ -85,6 +89,18 @@ namespace DotNet.Util
             if (BaseSystemInfo.ConfigurationFrom == ConfigurationCategory.RegistryKey)
             {
                 RegistryUtil.GetConfig();
+            }
+        }
+
+        /// <summary>
+        /// 按 AppSettings 中 ConfigurationFrom 原始值预切配置来源；值为 null 时保持当前来源不变。
+        /// </summary>
+        /// <param name="configurationFromValue">ConfigurationFrom 配置值</param>
+        internal static void PreloadConfigurationFrom(string configurationFromValue)
+        {
+            if (configurationFromValue != null)
+            {
+                BaseSystemInfo.ConfigurationFrom = GetConfiguration(configurationFromValue);
             }
         }
         #endregion

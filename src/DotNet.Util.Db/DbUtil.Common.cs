@@ -70,12 +70,30 @@ namespace DotNet.Util
             var result = tableName;
             if (!result.IsNullOrEmpty())
             {
-                if (!result.StartsWith("(") && !result.EndsWith(")") && result.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (!result.StartsWith("(", StringComparison.Ordinal) && !result.EndsWith(")", StringComparison.Ordinal) && IsSelectStatement(result))
                 {
                     result = "(" + result + ")";
                 }
             }
             return result;
+        }
+
+        /// <summary>
+        /// 判断是否为 SELECT 查询或 WITH 公共表表达式语句。
+        /// 要求 SELECT/WITH 是独立关键字（后跟空白、括号或注释），避免把名称里含 select 的普通表名（如 UserSelectList、SelectLog）误判成子查询加括号。
+        /// </summary>
+        private static bool IsSelectStatement(string tableName)
+        {
+            var trimmed = tableName.TrimStart();
+            if (trimmed.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
+            {
+                return trimmed.Length == 6 || char.IsWhiteSpace(trimmed[6]) || trimmed[6] == '(' || trimmed[6] == '/';
+            }
+            if (trimmed.StartsWith("WITH", StringComparison.OrdinalIgnoreCase))
+            {
+                return trimmed.Length == 4 || char.IsWhiteSpace(trimmed[4]);
+            }
+            return false;
         }
         #endregion
 
