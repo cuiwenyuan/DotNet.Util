@@ -201,7 +201,7 @@ namespace DotNet.Util
                 cpuSerialNo = managementObject.Properties["ProcessorId"].Value.ToString();
                 break;
             }
-#elif NETSTANDARD2_0_OR_GREATER
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
                 var managementClass = new ManagementClass("Win32_Processor");
@@ -234,7 +234,7 @@ namespace DotNet.Util
                 hardDisk = (string)managementObject.Properties["Model"].Value;
                 break;
             }
-#elif NETSTANDARD2_0_OR_GREATER
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
                 var managementClass = new ManagementClass("Win32_DiskDrive");

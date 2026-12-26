@@ -2,8 +2,9 @@
 // All Rights Reserved. Copyright (c) 2026, DotNet.
 //-----------------------------------------------------------------
 
+using System;
 using Microsoft.Win32;
-#if NETSTANDARD2_0_OR_GREATER
+#if NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
 using System.Runtime.InteropServices;
 #endif
 namespace DotNet.Util
@@ -48,14 +49,12 @@ namespace DotNet.Util
             //修复：子键可能不存在（OpenSubKey 返回 null），且注册表值可能不是 string 类型
             var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, false);
             return registryKey?.GetValue(key)?.ToString();
-#elif NETSTANDARD2_0_OR_GREATER
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
                 var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, false);
                 return registryKey?.GetValue(key)?.ToString();
             }
-            return null;
-#elif NET5_0_OR_GREATER
             return null;
 #endif
         }
@@ -69,25 +68,39 @@ namespace DotNet.Util
         /// <param name="keyValue">值</param>
         public static void SetValue(string key, string keyValue)
         {
+            // 修复 C1 连带权限兼容：net6/8/10 启用注册表写分支后，非管理员进程写 HKLM 会抛
+            // UnauthorizedAccessException/SecurityException，导致 GetConfig() 整体崩溃。
+            // 与之前 net6/8/10 的空实现保持"不因写权限中断启动"的兼容性，仅记录日志。
+            try
+            {
 #if NET462_OR_GREATER
-            //修复：子键不存在时 OpenSubKey 返回 null，需先创建，避免 NullReferenceException
-            var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, true);
-            if (registryKey == null)
-            {
-                registryKey = Registry.LocalMachine.CreateSubKey(SubKey);
-            }
-            registryKey.SetValue(key, keyValue);
-#elif NETSTANDARD2_0_OR_GREATER
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
+                //修复：子键不存在时 OpenSubKey 返回 null，需先创建，避免 NullReferenceException
                 var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, true);
                 if (registryKey == null)
                 {
                     registryKey = Registry.LocalMachine.CreateSubKey(SubKey);
                 }
                 registryKey.SetValue(key, keyValue);
-            }
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                {
+                    var registryKey = Registry.LocalMachine.OpenSubKey(SubKey, true);
+                    if (registryKey == null)
+                    {
+                        registryKey = Registry.LocalMachine.CreateSubKey(SubKey);
+                    }
+                    registryKey.SetValue(key, keyValue);
+                }
 #endif
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LogUtil.WriteException(ex, "RegistryUtil.SetValue permission denied");
+            }
+            catch (Exception ex) when (ex.GetType().Name == "SecurityException")
+            {
+                LogUtil.WriteException(ex, "RegistryUtil.SetValue permission denied");
+            }
         }
         #endregion
 
@@ -127,7 +140,7 @@ namespace DotNet.Util
                     }
                 }
             }
-#elif NETSTANDARD2_0_OR_GREATER
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
                 var registryKey = Registry.LocalMachine.OpenSubKey(subKey, false);

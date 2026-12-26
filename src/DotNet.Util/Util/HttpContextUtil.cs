@@ -1,4 +1,4 @@
-﻿#if NETSTANDARD2_0_OR_GREATER
+﻿#if NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Linq.Expressions;

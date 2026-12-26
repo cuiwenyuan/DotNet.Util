@@ -47,20 +47,20 @@ namespace DotNet.Util
             {
                 if (fieldName.Length == 1)
                 {
-                    result = fieldName.ToUpper();
+                    result = fieldName.ToUpperInvariant();
                 }
                 else
                 {
                     if (string.IsNullOrWhiteSpace(fieldDelimiter))
                     {
-                        result = fieldName.Substring(0, 1).ToUpper() + fieldName.Substring(1);
+                        result = fieldName.Substring(0, 1).ToUpperInvariant() + fieldName.Substring(1);
                     }
                     else
                     {
                         if (fieldName.Contains(fieldDelimiter))
                         {
                             //全部小写
-                            var array = fieldName.ToLower().Split(fieldDelimiter.ToCharArray());
+                            var array = fieldName.ToLowerInvariant().Split(fieldDelimiter.ToCharArray());
                             // 修复 P-7：循环内不再逐次 result +=，改为 StringBuilder 一次成型
                             var sb = PoolUtil.StringBuilder.Get();
                             foreach (var t in array)
@@ -69,7 +69,7 @@ namespace DotNet.Util
                                 if (!string.IsNullOrWhiteSpace(t))
                                 {
                                     //首字母大写
-                                    sb.Append(t.Substring(0, 1).ToUpper());
+                                    sb.Append(t.Substring(0, 1).ToUpperInvariant());
                                     sb.Append(t.Substring(1));
                                 }
                             }
@@ -78,11 +78,11 @@ namespace DotNet.Util
                         else if (allEnglishLetterUpperCaseToLowerCaseEnabled && IsAllEnglishLetterUpperCase(fieldName))
                         {
                             //如果字段中的英文字符全部都是大写的，特别针对Oracle数据库的字段
-                            result = fieldName.Substring(0, 1).ToUpper() + fieldName.Substring(1).ToLower();
+                            result = fieldName.Substring(0, 1).ToUpperInvariant() + fieldName.Substring(1).ToLowerInvariant();
                         }
                         else
                         {
-                            result = fieldName.Substring(0, 1).ToUpper() + fieldName.Substring(1);
+                            result = fieldName.Substring(0, 1).ToUpperInvariant() + fieldName.Substring(1);
                         }
                     }
                 }
@@ -105,11 +105,11 @@ namespace DotNet.Util
             //然后首字母小写
             if (result.Length == 1)
             {
-                result = result.ToLower();
+                result = result.ToLowerInvariant();
             }
             else
             {
-                result = result.Substring(0, 1).ToLower() + result.Substring(1);
+                result = result.Substring(0, 1).ToLowerInvariant() + result.Substring(1);
             }
             return result;
         }

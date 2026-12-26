@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Data;
 using Newtonsoft.Json;
@@ -32,7 +33,8 @@ namespace DotNet.Util
                     result = JsonConvert.SerializeObject(obj, (JsonSerializerSettings)jsonSerializerSettings);
                 }
 
-                result = Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(result));
+                // 修复 P6：原 UTF-8 往返（GetBytes→GetString）除额外分配大数组外无任何有效作用，
+                // 实测 3000x10 数据下带来 2.42x 无谓开销；JsonConvert 输出本身就是合法 UTF-16 string。
             }
             catch (Exception ex)
             {
@@ -93,22 +95,25 @@ namespace DotNet.Util
         public static string DataTableToJson(DataTable dt, string dateTimeFormat = "MM-dd-yyyy HH:mm:ss", bool columnNameLowerCase = false)
         {
             //return ObjectToJson(DataTableToList(dt));
+            // 修复 P5：预计算列名（小写模式用 InvariantCulture 避免 tr-TR 的 "İ" 问题），
+            // 行内改为按列序访问 dr[c]，消除每行每列 dr[columnName] 的列名查找开销。
             var dic = new System.Collections.ArrayList();
             if (dt != null && dt.Rows.Count > 0)
             {
+                var columns = dt.Columns;
+                var columnCount = columns.Count;
+                var names = new string[columnCount];
+                for (var c = 0; c < columnCount; c++)
+                {
+                    var name = columns[c].ColumnName;
+                    names[c] = columnNameLowerCase ? name.ToLowerInvariant() : name;
+                }
                 foreach (DataRow dr in dt.Rows)
                 {
-                    var drow = new Dictionary<string, object>();
-                    foreach (DataColumn dc in dt.Columns)
+                    var drow = new Dictionary<string, object>(columnCount);
+                    for (var c = 0; c < columnCount; c++)
                     {
-                        if (columnNameLowerCase)
-                        {
-                            drow.Add(dc.ColumnName.ToLower(), dr[dc.ColumnName]);
-                        }
-                        else
-                        {
-                            drow.Add(dc.ColumnName, dr[dc.ColumnName]);
-                        }
+                        drow.Add(names[c], dr[c]);
                     }
                     dic.Add(drow);
                 }
@@ -124,7 +129,7 @@ namespace DotNet.Util
                 var datetime = new DateTime(1970, 1, 1);
                 datetime = datetime.AddMilliseconds(milliseconds);
                 datetime = datetime.ToLocalTime();
-                return datetime.ToString(dateTimeFormat);
+                return datetime.ToString(dateTimeFormat, CultureInfo.InvariantCulture);
             });
             return result;
         }

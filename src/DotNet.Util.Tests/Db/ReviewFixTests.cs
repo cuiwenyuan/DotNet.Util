@@ -338,6 +338,80 @@ namespace DotNet.Util.Tests.Db
             Assert.Equal("original", target.Rows[0]["Name"]);
         }
 
+        private static readonly System.Reflection.MethodInfo ImportFilledRowsMethod = typeof(DbHelper)
+            .GetMethod("ImportFilledRows", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        [Fact]
+        public void ImportFilledRows_ExpressionColumn_SkippedAndComputedByTarget()
+        {
+            var target = new DataTable("Orders");
+            target.Columns.Add("Id", typeof(int));
+            target.Columns.Add("Price", typeof(int));
+            target.Columns.Add("Qty", typeof(int));
+            target.Columns.Add("Total", typeof(int), "Price * Qty");
+
+            var staging = target.Clone();
+            var row = staging.NewRow();
+            row["Id"] = 1;
+            row["Price"] = 10;
+            row["Qty"] = 3;
+            staging.Rows.Add(row);
+            staging.AcceptChanges();
+
+            ImportFilledRowsMethod.Invoke(null, new object[] { target, staging });
+
+            Assert.Single(target.Rows);
+            Assert.Equal(30, target.Rows[0]["Total"]);
+            Assert.Equal(DataRowState.Unchanged, target.Rows[0].RowState);
+        }
+
+        [Fact]
+        public void ImportFilledRows_CaseInsensitiveColumnNames_MapsToExistingTargetColumn()
+        {
+            var target = new DataTable("Users");
+            target.Columns.Add("Id", typeof(int));
+            target.Columns.Add("Name", typeof(string));
+
+            var staging = new DataTable("Users");
+            staging.Columns.Add("id", typeof(int));
+            staging.Columns.Add("NAME", typeof(string));
+            staging.Rows.Add(7, "FromDb");
+            staging.AcceptChanges();
+
+            ImportFilledRowsMethod.Invoke(null, new object[] { target, staging });
+
+            Assert.Equal(2, target.Columns.Count);
+            Assert.Single(target.Rows);
+            Assert.Equal(7, target.Rows[0]["Id"]);
+            Assert.Equal("FromDb", target.Rows[0]["Name"]);
+            Assert.Equal(DataRowState.Unchanged, target.Rows[0].RowState);
+        }
+
+        [Fact]
+        public void ImportFilledRows_ConstraintFailure_RollsBackAddedColumnsAndRows()
+        {
+            var target = new DataTable("Users");
+            target.Columns.Add("Id", typeof(int));
+            target.Columns.Add("Code", typeof(string));
+            target.PrimaryKey = new[] { target.Columns["Id"] };
+            target.Constraints.Add(new UniqueConstraint("UQ_Code", target.Columns["Code"]));
+
+            var staging = new DataTable("Users");
+            staging.Columns.Add("Id", typeof(int));
+            staging.Columns.Add("Code", typeof(string));
+            staging.Columns.Add("Extra", typeof(string));
+            staging.Rows.Add(1, "A", "e1");
+            staging.Rows.Add(2, "A", "e2");
+            staging.AcceptChanges();
+
+            var ex = Assert.Throws<System.Reflection.TargetInvocationException>(() =>
+                ImportFilledRowsMethod.Invoke(null, new object[] { target, staging }));
+
+            Assert.IsType<ConstraintException>(ex.InnerException);
+            Assert.Empty(target.Rows);
+            Assert.Equal(2, target.Columns.Count);
+        }
+
         [Fact]
         public void ExecuteReader_ReturnsDbDataReader_AndSupportsRepeatedCloseDispose()
         {

@@ -218,15 +218,15 @@ namespace DotNet.Util
         public static bool IsKeywords(string field)
         {
             var result = false;
-            // 首字母进行强制大写改进
-            field = field.Substring(0, 1).ToUpper() + field.Substring(1);
+            // 首字母进行强制大写改进（修复 C5：使用 InvariantCulture，避免 tr-TR 下 "id"→"İd"）
+            field = field.Substring(0, 1).ToUpperInvariant() + field.Substring(1);
 
             var keywords = new string[] { BaseUtil.FieldId, BaseUtil.FieldSortCode, BaseUtil.FieldDeleted, BaseUtil.FieldEnabled, BaseUtil.FieldCreateTime, BaseUtil.FieldCreateUserId, BaseUtil.FieldCreateBy, BaseUtil.FieldUpdateTime, BaseUtil.FieldUpdateUserId, BaseUtil.FieldUpdateBy };
 
             foreach (var t in keywords)
             {
                 // 防止大小写问题发生
-                if (t.ToUpper().Equals(field.ToUpper()))
+                if (t.ToUpperInvariant().Equals(field.ToUpperInvariant()))
                 {
                     // 进行大小写转换
                     field = t;

@@ -55,7 +55,8 @@ namespace DotNet.Util
                 var fileName = FileName;
                 if (!BaseSystemInfo.StartupPath.IsNullOrEmpty())
                 {
-                    fileName = BaseSystemInfo.StartupPath + "\\" + FileName;
+                    // 修复 C8：使用 NewLife.PathHelper.CombinePath，跨 Windows/Linux 自动规范路径拼接分隔符
+                    fileName = PathHelper.CombinePath(BaseSystemInfo.StartupPath, FileName);
                 }
                 return fileName;
                 // return Application.StartupPath + "\\" + FielName;

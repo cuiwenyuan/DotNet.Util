@@ -15,6 +15,7 @@ namespace DotNet.Util.Tests.Util
     /// 这里用临时目录（Path.GetTempPath() 下子目录）验证"写日志 → 落盘 → 内容可读"，
     /// 结束后清理临时文件。
     /// </summary>
+    [Collection(CompatibilitySwitchTestCollection.Name)]
     public class FileLogUtilTests
     {
         [Fact]
@@ -121,6 +122,127 @@ namespace DotNet.Util.Tests.Util
                     Directory.Delete(tempDir, true);
                 }
             }
+        }
+
+        [Fact]
+        public void WriteLog_ExternalFileDeleted_RecreatesFileAndAppends()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), "FileLogUtilTests_" + Guid.NewGuid().ToString("N"));
+            var tag = Guid.NewGuid().ToString("N");
+            try
+            {
+                var fileName = "deleted_" + tag + "_0.log";
+                var expectedPath = Path.Combine(tempDir, fileName);
+                FileLogUtil.WriteLog(tempDir, fileName, "before deletion " + tag, "log");
+                WaitForContent(expectedPath, "before deletion " + tag);
+
+                // 外部清理日志文件后，后台写线程应重新解析路径并重建文件
+                File.Delete(expectedPath);
+                Assert.False(File.Exists(expectedPath));
+
+                FileLogUtil.WriteLog(tempDir, fileName, "after deletion " + tag, "log");
+                WaitForContent(expectedPath, "after deletion " + tag);
+
+                Assert.Contains("after deletion " + tag, File.ReadAllText(expectedPath));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                {
+                    Directory.Delete(tempDir, true);
+                }
+            }
+        }
+
+        [Fact]
+        public void WriteLog_ExternalDirectoryDeleted_RecreatesDirectory()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), "FileLogUtilTests_" + Guid.NewGuid().ToString("N"));
+            var tag = Guid.NewGuid().ToString("N");
+            try
+            {
+                var fileName = "deldir_" + tag + "_0.log";
+                var expectedPath = Path.Combine(tempDir, fileName);
+                FileLogUtil.WriteLog(tempDir, fileName, "before dir deletion " + tag, "log");
+                WaitForContent(expectedPath, "before dir deletion " + tag);
+
+                Directory.Delete(tempDir, true);
+                Assert.False(Directory.Exists(tempDir));
+
+                FileLogUtil.WriteLog(tempDir, fileName, "after dir deletion " + tag, "log");
+                WaitForContent(expectedPath, "after dir deletion " + tag);
+
+                Assert.Contains("after dir deletion " + tag, File.ReadAllText(expectedPath));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                {
+                    Directory.Delete(tempDir, true);
+                }
+            }
+        }
+
+        [Fact]
+        public void WriteLog_ExceedsLogFileMaxSize_RotatesToNextSequence()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), "FileLogUtilTests_" + Guid.NewGuid().ToString("N"));
+            var tag = Guid.NewGuid().ToString("N");
+            var oldMaxSize = BaseSystemInfo.LogFileMaxSize;
+            try
+            {
+                BaseSystemInfo.LogFileMaxSize = 40;
+                var fileName = "rotate_" + tag + "_0.log";
+                var firstPath = Path.Combine(tempDir, fileName);
+                FileLogUtil.WriteLog(tempDir, fileName, "first payload " + tag, "log");
+                WaitForContent(firstPath, "first payload " + tag);
+                Assert.True(new FileInfo(firstPath).Length > BaseSystemInfo.LogFileMaxSize);
+
+                // 超过大小上限时，后台写线程应轮转到 _1.log
+                FileLogUtil.WriteLog(tempDir, fileName, "second payload " + tag, "log");
+                var secondPath = Path.Combine(tempDir, "rotate_" + tag + "_1.log");
+                var deadline = DateTime.Now.AddSeconds(5);
+                while (!File.Exists(secondPath) && DateTime.Now < deadline)
+                {
+                    Thread.Sleep(50);
+                }
+
+                Assert.True(File.Exists(secondPath), "超过 LogFileMaxSize 后未轮转到下一序号日志");
+                Assert.Contains("second payload " + tag, File.ReadAllText(secondPath));
+            }
+            finally
+            {
+                BaseSystemInfo.LogFileMaxSize = oldMaxSize;
+                if (Directory.Exists(tempDir))
+                {
+                    Directory.Delete(tempDir, true);
+                }
+            }
+        }
+
+        private static void WaitForContent(string filePath, string expectedContent)
+        {
+            var deadline = DateTime.Now.AddSeconds(5);
+            while (DateTime.Now < deadline)
+            {
+                if (File.Exists(filePath))
+                {
+                    try
+                    {
+                        if (File.ReadAllText(filePath).Contains(expectedContent))
+                        {
+                            return;
+                        }
+                    }
+                    catch (IOException)
+                    {
+                        // 后台线程正在写盘，稍后重试
+                    }
+                }
+                Thread.Sleep(50);
+            }
+
+            Assert.True(false, "后台写日志线程未在 5 秒内落盘：" + expectedContent);
         }
     }
 }

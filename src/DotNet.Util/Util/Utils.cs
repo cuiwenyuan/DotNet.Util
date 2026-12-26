@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -622,7 +623,7 @@ namespace DotNet.Util
         /// </summary>
         public static string GetDate()
         {
-            return DateTime.Now.ToString("yyyy-MM-dd");
+            return DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -639,7 +640,7 @@ namespace DotNet.Util
             //修复：使用 DateTime.TryParse 替代 Convert.ToDateTime + try/catch 静默吞异常
             if (DateTime.TryParse(datetimestr, out var dt))
             {
-                datetimestr = dt.ToString("yyyy-MM-dd").Replace("1900-01-01", replacestr);
+                datetimestr = dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture).Replace("1900-01-01", replacestr);
             }
             else
             {
@@ -654,7 +655,7 @@ namespace DotNet.Util
         /// </summary>
         public static string GetTime()
         {
-            return DateTime.Now.ToString("HH:mm:ss");
+            return DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -662,7 +663,7 @@ namespace DotNet.Util
         /// </summary>
         public static string GetDateTime()
         {
-            return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -670,7 +671,7 @@ namespace DotNet.Util
         /// </summary>
         public static string GetDateTime(int relativeday)
         {
-            return DateTime.Now.AddDays(relativeday).ToString("yyyy-MM-dd HH:mm:ss");
+            return DateTime.Now.AddDays(relativeday).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -678,7 +679,7 @@ namespace DotNet.Util
         /// </summary>
         public static string GetDateTimeF()
         {
-            return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fffffff");
+            return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fffffff", CultureInfo.InvariantCulture);
         }
 
         /// <summary>

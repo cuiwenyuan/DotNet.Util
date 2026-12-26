@@ -83,7 +83,8 @@ namespace DotNet.Util
                 }
                 else
                 {
-                    _ipBinaryFilePath = AppDomain.CurrentDomain.BaseDirectory + "\\Database\\17monipdb.dat";
+                    // 修复 C8：NewLife.PathHelper.CombinePath 支持多段路径并跨 Windows/Linux 规范分隔符
+                    _ipBinaryFilePath = PathHelper.CombinePath(AppDomain.CurrentDomain.BaseDirectory, "Database", "17monipdb.dat");
                 }
 
                 var file = new FileInfo(_ipBinaryFilePath);

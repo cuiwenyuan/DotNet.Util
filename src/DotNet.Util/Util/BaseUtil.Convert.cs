@@ -454,7 +454,8 @@ namespace DotNet.Util
             if (value is string && type == typeof(Guid)) return new Guid(value as string);
             if (value is string && type == typeof(Version)) return new Version(value as string);
             if (!(value is IConvertible)) return value;
-            return Convert.ChangeType(value, type);
+            // 修复 C2：显式 InvariantCulture，与 ConvertToXxx 系列保持一致（de-DE 下 "1234.56" 曾被误转为 123456）
+            return Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
         }
 
         /// <summary>

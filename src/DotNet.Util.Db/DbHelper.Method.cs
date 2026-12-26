@@ -886,25 +886,35 @@ namespace DotNet.Util
             var addedRows = new List<DataRow>();
             try
             {
-                foreach (DataColumn column in staging.Columns)
+                // 预先建立列映射（用 IndexOf 保持与 DataTable 大小写敏感设置一致的列名查找语义），
+                // 避免每行每列重复做列名查找；表达式列以 -1 标记跳过。
+                var stagingColumnCount = staging.Columns.Count;
+                var targetOrdinals = new int[stagingColumnCount];
+                for (var i = 0; i < stagingColumnCount; i++)
                 {
-                    if (!target.Columns.Contains(column.ColumnName))
+                    var column = staging.Columns[i];
+                    var ordinal = target.Columns.IndexOf(column.ColumnName);
+                    if (ordinal < 0)
                     {
-                        addedColumns.Add(target.Columns.Add(column.ColumnName, column.DataType));
+                        var addedColumn = target.Columns.Add(column.ColumnName, column.DataType);
+                        addedColumns.Add(addedColumn);
+                        ordinal = addedColumn.Ordinal;
                     }
+
+                    // 表达式列（计算列）由目标表自行计算，不能直接赋值
+                    targetOrdinals[i] = column.Expression.Length > 0 ? -1 : ordinal;
                 }
 
                 foreach (DataRow row in staging.Rows)
                 {
                     var newRow = target.NewRow();
-                    foreach (DataColumn column in staging.Columns)
+                    for (var i = 0; i < stagingColumnCount; i++)
                     {
-                        // 表达式列（计算列）由目标表自行计算，不能直接赋值
-                        if (column.Expression.Length > 0)
+                        var targetOrdinal = targetOrdinals[i];
+                        if (targetOrdinal >= 0)
                         {
-                            continue;
+                            newRow[targetOrdinal] = row[i];
                         }
-                        newRow[column.ColumnName] = row[column];
                     }
                     target.Rows.Add(newRow);
                     // 与 DataAdapter.Fill 一致，填充进来的行状态为 Unchanged，不干扰调用方已有的 Added/Modified 行

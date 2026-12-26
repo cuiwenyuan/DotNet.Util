@@ -16,9 +16,30 @@ namespace DotNet.Util
     /// </summary>
     public static class FileLogUtil
     {
-        static readonly ConcurrentQueue<Tuple<string, string>> LogQueue = new ConcurrentQueue<Tuple<string, string>>();
+        /// <summary>
+        /// 日志路径缓存条目。FilePath 由后台写线程在轮转或失效时更新，队列项共享同一引用，
+        /// 因此调用线程命中缓存时无需任何文件系统检查。
+        /// </summary>
+        private sealed class LogPathEntry
+        {
+            public string CacheKey;
+            public string LogDir;
+            public string FullFileName;
+            public string Extension;
+            public string FileNamePattern;
+            public bool HasSequence;
+            private string _filePath;
+
+            public string FilePath
+            {
+                get { return Volatile.Read(ref _filePath); }
+                set { Volatile.Write(ref _filePath, value); }
+            }
+        }
+
+        static readonly ConcurrentQueue<Tuple<LogPathEntry, string>> LogQueue = new ConcurrentQueue<Tuple<LogPathEntry, string>>();
         static readonly object LogPathLock = new object();
-        static readonly Dictionary<string, string> LogPathCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, LogPathEntry> LogPathCache = new Dictionary<string, LogPathEntry>(StringComparer.OrdinalIgnoreCase);
         static Task WriteTask = default(Task);
         static readonly ManualResetEvent Pause = new ManualResetEvent(false);
 
@@ -30,7 +51,7 @@ namespace DotNet.Util
                 {
                     //等待信号通知
                     Pause.WaitOne();
-                    var val = default(Tuple<string, string>);
+                    var val = default(Tuple<LogPathEntry, string>);
                     while (LogQueue.TryDequeue(out val))
                     {
                         var sb = PoolUtil.StringBuilder.Get();
@@ -41,14 +62,7 @@ namespace DotNet.Util
                         sb.Append(val.Item2);
                         Trace.WriteLine(sb);
                         //大并发时，写入文本日志速度太慢会积压，内存占用高
-                        WriteText(val.Item1, sb.Return());
-
-                        //var logPath = val.Item1;
-                        ////从Framework 4.5开始，启动一个由后台线程实现的Task，也可以使用静态方法 Task.Run
-                        //Task.Run(() =>
-                        //{
-                        //    WriteText(logPath, sb.Return());
-                        //});
+                        WriteLogEntry(val.Item1, sb.Return());
                     }
                     //重新设置信号
                     Pause.Reset();
@@ -68,7 +82,7 @@ namespace DotNet.Util
         /// <param name="extension">文件扩展名</param>
         public static void WriteLog(string customDirectory, string fileName, string logContent, string extension)
         {
-            var logPath = GetLogPath(customDirectory, fileName, extension);
+            var entry = GetLogPathEntry(customDirectory, fileName, extension);
             var sb = PoolUtil.StringBuilder.Get();
             sb.Append(logContent);
             sb.Append(" [Queue Time is " + DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + "]");
@@ -77,8 +91,8 @@ namespace DotNet.Util
             //if (LogQueue.Count > 1024)
             //{
             //    sb.Append(" [LogQueue Count is " + LogQueue.Count + "]");
-            //}            
-            LogQueue.Enqueue(new Tuple<string, string>(logPath, sb.Return()));
+            //}
+            LogQueue.Enqueue(new Tuple<LogPathEntry, string>(entry, sb.Return()));
             //通知线程往磁盘中写日志
             Pause.Set();
         }
@@ -86,19 +100,16 @@ namespace DotNet.Util
         #region private GetLogPath & WriteText
 
         /// <summary>
-        /// 
+        /// 获取日志路径（供诊断使用），热路径直接命中缓存，不再同步检查文件存在性与大小。
         /// </summary>
-        /// <param name="customDirectory">自定义目录</param>
-        /// <param name="fileName">文件名</param>
-        /// <param name="extension">文件后缀</param>
-        /// <returns></returns>
         private static string GetLogPath(string customDirectory, string fileName, string extension)
         {
-            var logDir = customDirectory.IsNullOrEmpty() ? Path.Combine(Environment.CurrentDirectory, "Log") : customDirectory;
-            if (!Directory.Exists(logDir))
-            {
-                Directory.CreateDirectory(logDir);
-            }
+            return GetLogPathEntry(customDirectory, fileName, extension).FilePath;
+        }
+
+        private static LogPathEntry GetLogPathEntry(string customDirectory, string fileName, string extension)
+        {
+            var logDir = customDirectory.IsNullOrEmpty() ? PathHelper.CombinePath(Environment.CurrentDirectory, "Log") : customDirectory;
 
             // 裸文件名没带扩展名时补齐 extension（如 fileName="App", extension="log" → "App.log"）。
             var extensionSuffix = string.IsNullOrEmpty(extension) ? string.Empty : "." + extension;
@@ -115,19 +126,106 @@ namespace DotNet.Util
 
             lock (LogPathLock)
             {
-                if (LogPathCache.TryGetValue(cacheKey, out var cachedPath) && File.Exists(cachedPath))
+                LogPathEntry entry;
+                if (LogPathCache.TryGetValue(cacheKey, out entry))
                 {
-                    if (new FileInfo(cachedPath).Length <= BaseSystemInfo.LogFileMaxSize)
-                    {
-                        return cachedPath;
-                    }
-
-                    LogPathCache.Remove(cacheKey);
+                    return entry;
                 }
 
-                var newFilePath = ResolveLogPath(logDir, fullFileName, extension, fileNamePattern, underscore >= 0);
-                LogPathCache[cacheKey] = newFilePath;
-                return newFilePath;
+                EnsureLogDirectory(logDir);
+                entry = new LogPathEntry
+                {
+                    CacheKey = cacheKey,
+                    LogDir = logDir,
+                    FullFileName = fullFileName,
+                    Extension = extension,
+                    FileNamePattern = fileNamePattern,
+                    HasSequence = underscore >= 0,
+                    FilePath = ResolveLogPath(logDir, fullFileName, extension, fileNamePattern, underscore >= 0)
+                };
+                LogPathCache[cacheKey] = entry;
+                return entry;
+            }
+        }
+
+        private static void EnsureLogDirectory(string logDir)
+        {
+            if (!Directory.Exists(logDir))
+            {
+                Directory.CreateDirectory(logDir);
+            }
+        }
+
+        /// <summary>
+        /// 后台写线程在写盘前检查文件是否存在及是否超过 LogFileMaxSize，
+        /// 必要时重新解析路径（轮转/外部删除后重建），保持与旧版一致的轮转语义。
+        /// </summary>
+        private static string EnsureWritablePath(LogPathEntry entry)
+        {
+            var path = entry.FilePath;
+            if (File.Exists(path) && new FileInfo(path).Length <= BaseSystemInfo.LogFileMaxSize)
+            {
+                return path;
+            }
+
+            lock (LogPathLock)
+            {
+                path = entry.FilePath;
+                if (File.Exists(path) && new FileInfo(path).Length <= BaseSystemInfo.LogFileMaxSize)
+                {
+                    return path;
+                }
+
+                EnsureLogDirectory(entry.LogDir);
+                var newPath = ResolveLogPath(entry.LogDir, entry.FullFileName, entry.Extension, entry.FileNamePattern, entry.HasSequence);
+                entry.FilePath = newPath;
+                LogPathCache[entry.CacheKey] = entry;
+                return newPath;
+            }
+        }
+
+        private static void InvalidateCache(LogPathEntry entry)
+        {
+            lock (LogPathLock)
+            {
+                LogPathEntry current;
+                if (LogPathCache.TryGetValue(entry.CacheKey, out current) && ReferenceEquals(current, entry))
+                {
+                    LogPathCache.Remove(entry.CacheKey);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 写盘；失败时使路径缓存失效并重解析一次后重试，仍失败则按原逻辑记录异常。
+        /// </summary>
+        private static void WriteLogEntry(LogPathEntry entry, string logContent)
+        {
+            var logPath = EnsureWritablePath(entry);
+            try
+            {
+                WriteText(logPath, logContent);
+            }
+            catch (Exception ex)
+            {
+                InvalidateCache(entry);
+                var retryPath = EnsureWritablePath(entry);
+                if (string.Equals(retryPath, logPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    LogUtil.WriteException(ex);
+                    LogUtil.WriteLog("logPath:" + logPath + "logContent:" + logContent, "Exception");
+                    return;
+                }
+
+                try
+                {
+                    WriteText(retryPath, logContent);
+                }
+                catch (Exception retryEx)
+                {
+                    LogUtil.WriteException(retryEx);
+                    LogUtil.WriteLog("logPath:" + retryPath + "logContent:" + logContent, "Exception");
+                }
             }
         }
 
@@ -136,14 +234,14 @@ namespace DotNet.Util
             var filePaths = Directory.GetFiles(logDir, fileNamePattern, SearchOption.TopDirectoryOnly);
             if (filePaths.Length == 0 || !hasSequence)
             {
-                return Path.Combine(logDir, fileName);
+                return PathHelper.CombinePath(logDir, fileName);
             }
 
             var fileMaxLen = filePaths.Max(d => d.Length);
             var lastFilePath = filePaths.Where(d => d.Length == fileMaxLen).OrderByDescending(d => d).FirstOrDefault();
             if (lastFilePath == null || new FileInfo(lastFilePath).Length <= BaseSystemInfo.LogFileMaxSize)
             {
-                return lastFilePath ?? Path.Combine(logDir, fileName);
+                return lastFilePath ?? PathHelper.CombinePath(logDir, fileName);
             }
 
             var lastFileName = Path.GetFileName(lastFilePath);
@@ -156,8 +254,9 @@ namespace DotNet.Util
             var no = lastFileName.Substring(marker + 1, lastFileName.Length - marker - 1 - extension.Length - 1);
             var tempNo = no.ToInt();
             var newFileName = lastFileName.Substring(0, marker + 1) + (tempNo + 1) + "." + extension;
-            return Path.Combine(logDir, newFileName);
+            return PathHelper.CombinePath(logDir, newFileName);
         }
+
         /// <summary>
         /// WriteText
         /// </summary>
@@ -165,23 +264,14 @@ namespace DotNet.Util
         /// <param name="logContent">日志内容</param>
         private static void WriteText(string logPath, string logContent)
         {
-            try
+            //FileMode.Append：追加内容，只能与枚举FileAccess.Write联合使用，文件不存在会自动创建一个新文件
+            using (var fs = new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
             {
-                //FileMode.Append：追加内容，只能与枚举FileAccess.Write联合使用，文件不存在会自动创建一个新文件
-                using (var fs = new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                using (var sw = new StreamWriter(fs, Encoding.UTF8))
                 {
-                    using (var sw = new StreamWriter(fs, Encoding.UTF8))
-                    {
-                        sw.AutoFlush = true;
-                        sw.WriteLine(logContent);
-                    }
+                    sw.AutoFlush = true;
+                    sw.WriteLine(logContent);
                 }
-
-            }
-            catch (Exception ex)
-            {
-                LogUtil.WriteException(ex);
-                LogUtil.WriteLog("logPath:" + logPath + "logContent:" + logContent, "Exception");
             }
         }
         #endregion

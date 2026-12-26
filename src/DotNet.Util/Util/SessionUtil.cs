@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 #if NET462_OR_GREATER
 using System.Web;
-#elif NETSTANDARD2_0_OR_GREATER
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
 using Microsoft.AspNetCore.Session;
 #endif
 namespace DotNet.Util

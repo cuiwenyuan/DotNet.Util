@@ -347,7 +347,7 @@ namespace DotNet.Util
             httpContext.Response.ClearContent();
             httpContext.Response.ContentType = "image/Jpeg";
             httpContext.Response.BinaryWrite(memoryStream.ToArray());
-#elif NETSTANDARD2_0_OR_GREATER
+#elif NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
             //.NET STANDARD 2.0的实现方式
 #endif
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -144,7 +145,9 @@ namespace DotNet.Util
         public static void Set(string cacheKey, object cacheValue, CacheDependency dependencies, DateTime absoluteExpiration, TimeSpan slidingExpiration, CacheItemPriority cacheItemPriority, CacheItemRemovedCallback onRemoveCallback)
         {
             //将指定项添加到 Cache 对象，该对象具有依赖项、过期和优先级策略以及一个委托（可用于在从 Cache 移除插入项时通知应用程序）。如果 Cache 中已保存了具有相同 key 参数的项，则对此方法的调用将失败。若要使用相同的 key 参数改写现有的 Cache 项，请使用 Insert 方法.
-            Cache.Add(cacheKey, cacheValue, null, absoluteExpiration, Cache.NoSlidingExpiration, cacheItemPriority, onRemoveCallback);
+            // 修复 C7：原实现丢弃 dependencies 且用 Cache.Add（同名 key 已存在时不会覆盖）；
+            // Set 语义应为 Insert（覆盖同名 key），并尊重传入的 dependencies / slidingExpiration。
+            Cache.Insert(cacheKey, cacheValue, dependencies, absoluteExpiration, slidingExpiration, cacheItemPriority, onRemoveCallback);
         }
 
         /// <summary>
@@ -274,6 +277,10 @@ namespace DotNet.Util
         {
             try
             {
+                // 修复 C7：与 NET462 分支 "Cache.Remove(cacheKey) != null" 语义对齐，
+                // 原实现无论 key 是否存在都返回 true，调用方无法判断缓存是否真的命中。
+                if (cacheKey.IsNullOrEmpty()) return false;
+                if (!Cache.TryGetValue(cacheKey, out _)) return false;
                 Cache.Remove(cacheKey);
                 return true;
             }
@@ -342,14 +349,22 @@ namespace DotNet.Util
         /// </summary>
         /// <param name="pattern"></param>
         /// <returns></returns>
+        // 修复 P3：缓存已编译的 Regex，避免每次 RemoveByRegex/SearchByRegex 都重新 JIT 编译模式串（实测 5.66x）。
+        // 上限 64 条，超出时整体清空，防止动态 pattern 无限堆积。
+        private static readonly ConcurrentDictionary<string, Regex> RegexCache = new ConcurrentDictionary<string, Regex>(StringComparer.Ordinal);
+        private const int MaxCachedRegexes = 64;
+
         public static IList<string> SearchByRegex(string pattern)
         {
             var cacheKeys = GetAllKeys();
-            // 修复 P-10：原实现在 LINQ Where 内逐 key 调静态 Regex.IsMatch(k, pattern, options)，
-            // 每次都要走 Regex 内部缓存（默认仅 15 条，多 pattern 场景会反复重建）；
-            // 改为在循环外显式构建一次 Regex 实例并复用于全部 key。
-            // 匹配选项与原实现完全一致（Singleline | Compiled | IgnoreCase），行为不变。
-            var regex = new Regex(pattern, RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            var regex = RegexCache.GetOrAdd(pattern, p =>
+            {
+                if (RegexCache.Count >= MaxCachedRegexes)
+                {
+                    RegexCache.Clear();
+                }
+                return new Regex(p, RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            });
             var l = cacheKeys.Where(k => regex.IsMatch(k)).ToList();
             return l.AsReadOnly();
         }

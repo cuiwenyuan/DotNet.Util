@@ -491,11 +491,13 @@ namespace DotNet.Util
             {
                 fileName = DateTime.Now.ToString("yyyyMMddHHmmssffff");
             }
-            filePath = AppDomain.CurrentDomain.BaseDirectory + "\\" + folder + "\\" + fileName + fileExtension;
+            // 修复 C8：使用 NewLife.PathHelper.CombinePath，跨 Windows/Linux 自动规范路径拼接分隔符
+            var folderPath = PathHelper.CombinePath(AppDomain.CurrentDomain.BaseDirectory, folder);
+            filePath = PathHelper.CombinePath(folderPath, fileName + fileExtension);
             //是否存在文件夹,没存在则创建
-            if (!Directory.Exists(AppDomain.CurrentDomain.BaseDirectory + "\\" + folder + "\\"))
+            if (!Directory.Exists(folderPath))
             {
-                Directory.CreateDirectory(AppDomain.CurrentDomain.BaseDirectory + "\\" + folder + "\\");
+                Directory.CreateDirectory(folderPath);
             }
             var result = false;
             WebResponse response = null;
@@ -549,7 +551,7 @@ namespace DotNet.Util
 
         #endregion
 
-#if NETSTANDARD2_0_OR_GREATER
+#if NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
         /// <summary>
         /// HttpPostAsync
         /// </summary>
