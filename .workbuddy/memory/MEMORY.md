@@ -25,6 +25,7 @@
 - flaky 判据：失败点轮换=并行竞争。`HttpUtilTests`（临时端口，`WebException:(410)Gone`，单跑 8/8）、`CacheUtilTests.RemoveByRegex`（共享静态缓存，单跑 3/3）。
 - net48 勿一次跑整个 Db 命名空间（217 例）→ SIGTERM + stdout 空 + 退出码 1；net48 验证拆 filter（net8.0 无限制）。
 - 切 `Msg.CurrentLanguage` 的断言类标 `[Collection(MsgTestCollection.Name)]`（DisableParallelization=true）。
+- ⚠️ **测试编译坑（2026-12-26）**：`Utils` 的字符串校验/日期方法（`IsValidEmail`/`IsCompriseStr`/`GetInArrayId`/`GetDate`/`GetStandardDateTime` 等）只包在 `Utils.cs` 的 `#if NET462_OR_GREATER` 里，net8.0 下不存在，测试引用必须 `#if NETFRAMEWORK` 包裹。`ExcelUtil.ExcelToDataTable` 读公式单元格走 NPOI 缓存结果，NPOI 不计算公式，新写出的缓存值为 0（旧实现返回 `"=1+2"`），断言别期望 3。
 - ⚠️ **缓存测试默认 TTL 仅 1ms（2026-12-26 实测踩坑）**：`BaseSystemInfo.MemoryCacheMillisecond = 1`（`BaseSystemInfo.Cache.cs:27`）、`BaseSystemInfo.RedisCacheMillisecond = 1`（`BaseSystemInfo.Redis.cs:61`）。`CacheUtil.Set<T>(..., cacheTime = default)` 与 `CacheUtil.Cache<T>(..., cacheTime = default)` 未传 `cacheTime` 时都会套用 `TimeSpan.FromMilliseconds(1)`（`CacheUtil.cs:34/43/67/76`），键几乎立刻过期。写缓存测试**必须显式传较长 TTL**（如 `TimeSpan.FromMinutes(5)`），否则 `Assert.True(CacheUtil.Contains(...))` 会随机失败，而 `Assert.False(CacheUtil.Contains(...))` 会成假阳性（如 `CacheUtilTests.RemoveByRegex_RemovesMatchingKeys` 用默认 TTL 只断言 False，即使正则没删也通过；`Set_Get_Contains_Remove_Memory` 的 `Assert.True(Contains)` 有 1ms 竞态）。验证"误删/不误删"的用例应在删除前后都对保留键断言 `Assert.True(Contains(...))`，并标 `[Collection(CompatibilitySwitchTestCollection.Name)]` 避免共享静态缓存并行干扰。
 
 ## 三、已知缺陷
