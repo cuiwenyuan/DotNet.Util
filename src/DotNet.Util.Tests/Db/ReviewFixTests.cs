@@ -355,6 +355,25 @@ namespace DotNet.Util.Tests.Db
         }
 
         [Fact]
+        public void ExecuteReader_WhenCommandThrows_ClearsDisposedDbCommandReference()
+        {
+            var connection = new ThrowingTrackingConnection();
+            var helper = new TestDbHelper { DbConnection = connection };
+            var dbCommandProperty = typeof(DbHelper).GetProperty("DbCommand", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(dbCommandProperty);
+
+            Assert.Throws<InvalidOperationException>(() => helper.ExecuteReader("select invalid"));
+
+            Assert.NotNull(connection.Command);
+            Assert.True(connection.Command.Disposed);
+            Assert.Null(dbCommandProperty.GetValue(helper));
+
+            // 后续 Close/Dispose 干净无残留引用
+            helper.Close();
+            Assert.Null(dbCommandProperty.GetValue(helper));
+        }
+
+        [Fact]
         public void SequenceIdentifier_AllowsSchemaPrefix_RejectsBadSegments()
         {
             var scalarHelper = new RecordingScalarHelper();
@@ -549,7 +568,7 @@ namespace DotNet.Util.Tests.Db
             }
         }
 
-        private sealed class TrackingCommand : FakeDbCommand
+        private class TrackingCommand : FakeDbCommand
         {
             public TrackingCommand(DbConnection connection) : base(connection)
             {
@@ -562,6 +581,27 @@ namespace DotNet.Util.Tests.Db
                 Disposed = true;
                 base.Dispose(disposing);
             }
+        }
+
+        private sealed class ThrowingTrackingConnection : FakeDbConnection
+        {
+            public TrackingCommand Command { get; private set; }
+
+            protected override DbCommand CreateDbCommand()
+            {
+                Command = new ThrowingTrackingCommand(this);
+                return Command;
+            }
+        }
+
+        private sealed class ThrowingTrackingCommand : TrackingCommand
+        {
+            public ThrowingTrackingCommand(DbConnection connection) : base(connection)
+            {
+            }
+
+            protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
+                => throw new InvalidOperationException("Simulated ExecuteReader failure");
         }
     }
 }

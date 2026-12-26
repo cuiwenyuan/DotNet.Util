@@ -104,6 +104,8 @@ namespace DotNet.Util
         /// 默认 false：沿用 CurrentCulture（与原实现 Convert.ToString(targetValue) 完全一致）；
         /// 设为 true 后使用 CultureInfo.InvariantCulture（小数点固定 '.'、日期固定 MM/dd/yyyy HH:mm:ss 等）。
         /// 可通过配置键 UseInvariantCultureForConvertToString 变更（AppSettings 或 UserConfig XML，配置存在时覆盖代码值）。
+        /// 注意：若使用 UserConfig XML，建议启动代码先设 BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig 再调 BaseConfiguration.GetSetting()，
+        /// 避免仅靠 AppSettings 配置 ConfigurationFrom 时首次 GetSetting 尚未切换到 UserConfig 源而不加载 XML。
         /// </summary>
         public static bool UseInvariantCultureForConvertToString = false;
 

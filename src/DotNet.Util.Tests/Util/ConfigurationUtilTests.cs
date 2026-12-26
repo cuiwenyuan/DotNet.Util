@@ -79,6 +79,45 @@ namespace DotNet.Util.Tests.Util
         }
 
         [Fact]
+        public void UserConfig_SaveConfig_CreatesMissingSwitchNodes_AndUpdatesWithoutDuplicates()
+        {
+            var prevOffset = BaseSystemInfo.EnableSqlServerOffsetFetch;
+            var prevInvariant = BaseSystemInfo.UseInvariantCultureForConvertToString;
+            var fileName = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "DotNetUtilTest_" + System.Guid.NewGuid().ToString("N") + ".xml");
+            try
+            {
+                // 模拟老用户的既有 XML：只有空 appSettings，原本没有这两个新节点
+                System.IO.File.WriteAllText(fileName, "<configuration><appSettings /></configuration>", System.Text.Encoding.UTF8);
+
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.UseInvariantCultureForConvertToString = true;
+                UserConfigUtil.SaveConfig(fileName);
+
+                Assert.Equal("True", UserConfigUtil.GetValue(fileName, "EnableSqlServerOffsetFetch"));
+                Assert.Equal("True", UserConfigUtil.GetValue(fileName, "UseInvariantCultureForConvertToString"));
+
+                // 已存在节点时二次保存只更新值，不追加重复节点
+                BaseSystemInfo.EnableSqlServerOffsetFetch = false;
+                BaseSystemInfo.UseInvariantCultureForConvertToString = false;
+                UserConfigUtil.SaveConfig(fileName);
+
+                Assert.Equal("False", UserConfigUtil.GetValue(fileName, "EnableSqlServerOffsetFetch"));
+                Assert.Equal("False", UserConfigUtil.GetValue(fileName, "UseInvariantCultureForConvertToString"));
+
+                var doc = new System.Xml.XmlDocument();
+                doc.Load(fileName);
+                Assert.Equal(1, doc.SelectNodes("//add[@key='EnableSqlServerOffsetFetch']").Count);
+                Assert.Equal(1, doc.SelectNodes("//add[@key='UseInvariantCultureForConvertToString']").Count);
+            }
+            finally
+            {
+                BaseSystemInfo.EnableSqlServerOffsetFetch = prevOffset;
+                BaseSystemInfo.UseInvariantCultureForConvertToString = prevInvariant;
+                if (System.IO.File.Exists(fileName)) System.IO.File.Delete(fileName);
+            }
+        }
+
+        [Fact]
         public void GetMailConfig_NoConfig_DoesNotThrow()
         {
             var ex = Record.Exception(() => ConfigurationUtil.GetMailConfig());

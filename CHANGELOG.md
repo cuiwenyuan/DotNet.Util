@@ -19,8 +19,9 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   调用方若依赖"匹配不到就静默跳过"，需留意未来 MemoryCache 内部结构再次变更时会抛出异常。
 - **`BaseUtil.ConvertToString` 区域性格式开关（默认保持原行为）**：默认仍走 `Convert.ToString(value)`（跟随 `CurrentCulture`），升级后日期/小数格式完全不变。
   - 开关统一由 `BaseSystemInfo.UseInvariantCultureForConvertToString`（位于 `BaseSystemInfo.cs`）持有并控制（代码赋值或配置文件变更，不提供 `BaseUtil` 上的重复属性）：设为 `true` 后，非 `string` 入参改用 `Convert.ToString(value, CultureInfo.InvariantCulture)`：数值小数点固定 `.`，日期变为固定美式格式（如 `zh-CN` 下 `DateTime` 输出 `12/25/2026 14:30:00` 而非 `2026/12/25 14:30:00`），适合跨系统日志/协议拼接场景。
-  - 支持通过 `BaseConfiguration.GetSetting()` 读取配置键 `UseInvariantCultureForConvertToString`（`AppSettings` 的 `<add key="UseInvariantCultureForConvertToString" value="true"/>` 或 `UserConfig` XML 同名节点）变更：配置 key 存在时覆盖代码值，不存在时保留代码值。
+  - 支持通过 `BaseConfiguration.GetSetting()` 读取配置键 `UseInvariantCultureForConvertToString`（`AppSettings` 的 `<add key="UseInvariantCultureForConvertToString" value="true"/>` 或 `UserConfig` XML 同名 `<add>` 节点）变更：配置 key 存在时覆盖代码值，不存在时保留代码值；`UserConfigUtil.SaveConfig` 保存时若 XML 缺少该节点会自动补建。若放在 `UserConfig` XML 中，同样建议先代码设 `BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig` 再调 `BaseConfiguration.GetSetting()`（原因见下方 SQL Server 分页配置说明）。
   - `string` 原样返回、`null` 返回 `string.Empty`、`DBNull.Value` 返回 `null` 在两种模式下均不变。
+  - 影响面提示：库内 `DataRowReadExtensions` / `DRDataReader` 内部经 `ConvertToString` 把非字符串列转成字符串的映射路径同样遵循该开关（开启 `true` 后，`DateTime`/`decimal` 列映射到 `string` 属性时也会采用固定格式）。
 - **`DbHelper.Open(string connectionString)` 事务保护**：在 `InTransaction == true` 时改为抛 `InvalidOperationException`（原实现会静默 Close + Dispose 事务所在连接，破坏未结束的事务）。请先提交或回滚事务再切换连接串。
 - **`DbHelper.ExecuteReader` 命令生命周期与返回类型调整**：
   - 返回包装器 `OwnedDataReader`（继承 `DbDataReader`、实现 `IDataReader`），不再直接返回具体 provider 的 reader。方法签名仍是 `IDataReader`，正常调用无感；但外部强转具体类型（如 `(SqlDataReader)...`）会抛 `InvalidCastException`，请统一按 `IDataReader` / `DbDataReader` 使用。
@@ -31,7 +32,8 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
 - **SQL Server 分页策略开关与参数校验**：
   - 开关统一由 `BaseSystemInfo.EnableSqlServerOffsetFetch`（位于 `BaseSystemInfo.Database.cs`）持有并控制（代码赋值或配置文件变更，不提供 `DbUtil` 上的重复属性），默认 `false`：分页方法**继续使用原有 `ROW_NUMBER` 分页**，升级后所有 SQL Server 版本的分页 SQL 文本与执行计划缓存均不变，也不会额外做版本探测。
   - 设为 `BaseSystemInfo.EnableSqlServerOffsetFetch = true` 后，`CurrentDbType == SqlServer` 且检测到 `ServerVersion` 主版本 ≥ 11（SQL Server 2012+）时使用 `ORDER BY ... OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`；2008/2008 R2 或版本探测失败时仍回退 `ROW_NUMBER`（版本号按连接串缓存）。
-  - 支持通过 `BaseConfiguration.GetSetting()` 读取配置键 `EnableSqlServerOffsetFetch`（`AppSettings` 的 `<add key="EnableSqlServerOffsetFetch" value="true"/>` 或 `UserConfig` XML 同名节点）变更：配置 key 存在时覆盖代码值，不存在时保留代码值。显式传连接串调用 `Open(connectionString)` 时，需在程序启动时主动调用一次 `BaseConfiguration.GetSetting()` 加载配置。
+  - 支持通过 `BaseConfiguration.GetSetting()` 读取配置键 `EnableSqlServerOffsetFetch`（`AppSettings` 的 `<add key="EnableSqlServerOffsetFetch" value="true"/>` 或 `UserConfig` XML 同名 `<add>` 节点）变更：配置 key 存在时覆盖代码值，不存在时保留代码值；`UserConfigUtil.SaveConfig` 保存时若 XML 缺少该节点会自动补建。
+  - 配置加载注意：显式传连接串调用 `Open(connectionString)` 时需在程序启动时主动调用一次 `BaseConfiguration.GetSetting()`。若开关放在 `UserConfig` XML 中，建议启动代码先执行 `BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig` 再调 `BaseConfiguration.GetSetting()`——若仅靠 `<appSettings>` 里的 `ConfigurationFrom` 键指定来源，首次 `GetSetting()` 会按默认 `Configuration` 源读取、末尾才切换来源，导致 XML 首次不被加载（历史加载顺序行为，本次不改公共入口）。
   - 两种模式下 `pageNo` 导致偏移量为负（如 `pageNo <= 0`）或 `pageSize < 0`、分页偏移超出 `long` 时均抛 `ArgumentOutOfRangeException`（原先生成非法偏移的 SQL）。
 - **序列名校验与数据库支持范围**：`GetOracleSequence` / `GetOracleStoreCounter` / `GetDb2Sequence` 的序列名仅允许字母、数字、下划线以及可选单层 `schema.` 前缀（如 `SCHEMA.SEQ`），其他字符或三段及以上名称抛 `ArgumentException`（原实现直接拼接 SQL 不过滤）。`Increment` / `Decrement` / `Increment(count)` 新增 PostgreSQL、SQLite 走表序列分支。
 - **JSON 工具实现替换为 `JToken`（`GetJosnValue` / `JsonToDataTable`）与 `JsonSplit` 异常策略**：

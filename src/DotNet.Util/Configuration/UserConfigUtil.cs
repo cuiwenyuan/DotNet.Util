@@ -1462,7 +1462,7 @@ namespace DotNet.Util
             SetValue(xmlDocument, "DateFormat", BaseSystemInfo.DateFormat);
             SetValue(xmlDocument, "DateTimeFormat", BaseSystemInfo.DateTimeFormat);
             SetValue(xmlDocument, "DateTimeLongFormat", BaseSystemInfo.DateTimeLongFormat);
-            SetValue(xmlDocument, "UseInvariantCultureForConvertToString", BaseSystemInfo.UseInvariantCultureForConvertToString.ToString());
+            SetValue(xmlDocument, "UseInvariantCultureForConvertToString", BaseSystemInfo.UseInvariantCultureForConvertToString.ToString(), checkExists: true);
             SetValue(xmlDocument, "Host", BaseSystemInfo.Host);
             SetValue(xmlDocument, "Port", BaseSystemInfo.Port.ToString());
             SetValue(xmlDocument, "MobileHost", BaseSystemInfo.MobileHost);
@@ -1505,7 +1505,7 @@ namespace DotNet.Util
             SetValue(xmlDocument, "SupplierPortalDbType", BaseSystemInfo.SupplierPortalDbType.ToString());
 
             SetValue(xmlDocument, "EncryptDbConnection", BaseSystemInfo.EncryptDbConnection.ToString());
-            SetValue(xmlDocument, "EnableSqlServerOffsetFetch", BaseSystemInfo.EnableSqlServerOffsetFetch.ToString());
+            SetValue(xmlDocument, "EnableSqlServerOffsetFetch", BaseSystemInfo.EnableSqlServerOffsetFetch.ToString(), checkExists: true);
             SetValue(xmlDocument, "UserCenterDbConnection", BaseSystemInfo.UserCenterDbConnectionString);
             SetValue(xmlDocument, "MessageDbConnection", BaseSystemInfo.MessageDbConnectionString);
             SetValue(xmlDocument, "BusinessDbConnection", BaseSystemInfo.BusinessDbConnectionString);

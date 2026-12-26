@@ -52,6 +52,8 @@ namespace DotNet.Util
         /// 默认 false：所有 SQL Server 版本的分页继续沿用原 ROW_NUMBER 拼法，也不做版本探测。
         /// 设为 true 后，仅当数据库为 SQL Server 且主版本 ≥ 11（SQL Server 2012+）时才改用 OFFSET/FETCH；2008/2008 R2、版本未知或非 SQL Server 仍回退 ROW_NUMBER。
         /// 可通过配置键 EnableSqlServerOffsetFetch 变更（AppSettings 或 UserConfig XML，配置存在时覆盖代码值）。
+        /// 注意：若使用 UserConfig XML，建议启动代码先设 BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig 再调 BaseConfiguration.GetSetting()；
+        /// 否则仅靠 AppSettings 配置 ConfigurationFrom 时，首次 GetSetting 会先按默认 Configuration 源读取、末尾才切换源，导致首次不加载 XML。
         /// </summary>
         public static bool EnableSqlServerOffsetFetch = false;
 

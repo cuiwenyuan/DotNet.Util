@@ -153,6 +153,11 @@ namespace DotNet.Util
             {
                 reader?.Dispose();
                 command?.Dispose();
+                // 命令已释放，避免 DbCommand 字段残留指向死命令（后续 Close/Dispose 二次处理或派生类误读）
+                if (command != null && ReferenceEquals(DbCommand, command))
+                {
+                    DbCommand = null;
+                }
                 LogUtil.WriteException(e, GetSql(commandText, commandType.ToString(), dbParameters));
                 throw;
             }
