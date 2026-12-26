@@ -154,7 +154,8 @@ namespace DotNet.Business
         public static string UpLoadFile(string categoryId, string objectId, HttpPostedFile httpPostedFile, ref string loadDirectory, bool deleteFile, string fileName = null)
         {
             // 服务器上的绝对路径
-            var rootPath = HttpContext.Current.Server.MapPath("~/") + UploadFiles + "\\";
+            // 修复 R13-4：用 PathHelper.CombinePath 替代硬编码 "\"，按当前 OS 规范拼接
+            var rootPath = PathHelper.CombinePath(HttpContext.Current.Server.MapPath("~/"), UploadFiles);
             // 图片重新指定，这里主要是为了起备份的作用，按日期把新的照片备份好就可以了。
             if (loadDirectory.Length == 0)
             {
@@ -164,11 +165,12 @@ namespace DotNet.Business
                 //修复：categoryId/objectId 可能来自用户输入，消毒后再拼目录，防 ..\ 目录穿越
                 var safeCategoryId = SanitizePathSegment(categoryId);
                 var safeObjectId = SanitizePathSegment(objectId);
-                loadDirectory = (safeCategoryId.IsNullOrEmpty() ? "Default" : safeCategoryId) + "\\" +
-                                (safeObjectId.IsNullOrEmpty() ? "Default" : safeObjectId);
+                loadDirectory = PathHelper.CombinePath(
+                    safeCategoryId.IsNullOrEmpty() ? "Default" : safeCategoryId,
+                    safeObjectId.IsNullOrEmpty() ? "Default" : safeObjectId);
             }
             // 需要创建的目录，图片放在这里，为了保存历史纪录，使用了当前日期做为目录
-            var makeDirectory = rootPath + loadDirectory;
+            var makeDirectory = PathHelper.CombinePath(rootPath, loadDirectory);
             if (deleteFile)
             {
                 // 删除原文件
@@ -189,11 +191,11 @@ namespace DotNet.Business
                 //修复：fileName 参数同样可能含路径（..\），统一取纯文件名防目录穿越
                 postedFileName = Path.GetFileName(fileName);
             }
-            // 图片重新指定，虚拟的路径
+            // 图片重新指定，虚拟的路径（保持与既有 Windows 存储格式一致）
             // 这里还需要更新学生的最新照片
-            var fileUrl = loadDirectory + "\\" + postedFileName;
+            var fileUrl = PathHelper.CombinePath(loadDirectory, postedFileName);
             // 文件复制到相应的路径下
-            var copyToFile = makeDirectory + "\\" + postedFileName;
+            var copyToFile = PathHelper.CombinePath(makeDirectory, postedFileName);
             httpPostedFile.SaveAs(copyToFile);
             return fileUrl;
         }

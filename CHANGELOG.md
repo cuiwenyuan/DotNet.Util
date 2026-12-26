@@ -73,6 +73,10 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - `BaseSystemInfo.GetNewOpenId` 改为后台线程并捕获异常记录日志，避免网络异常终止进程或前台线程阻塞退出；`BaseSystemInfo.AppIco` 改用 `PathHelper.CombinePath` 取代硬编码 `"\\"`。
   - `HttpUtil.DownloadPicture` 与 `Utils.GetMapPath` 拒绝绝对路径及 `..` 段越出应用根目录。
   - `JsonUtil.DataTableToJson` 的 `\/Date(ms)\/` 正则替换改用 `JsonConvert.ToString` 输出带引号且转义的合法 JSON 字符串。
+- **第 13 轮复查修复**：
+  - `JsonSplit.Split` 对未加引号的 JSON `null` 字面量判定不再依赖 `json[i - 5] == ':'` 的位置猜测，改为记录当前值是否以引号开始；修复 `{"a":  null}`、`{"a":null }` 等带空白场景下解析成 `"null"` / `"null "` 的问题，带引号的 `"null"` 仍保留为字符串。
+  - `BaseManager.RemoveCache(int/long/string)` 与 `BaseUserRoleManager.RemoveCache(int)`、`BaseMessageQueueManager.RemoveCache` 的缓存失效正则改用 `Regex.Escape` 转义表名/前缀并去掉误加在 `.` 后的 `+`（原 `.+\d+` / `.+\w+` 会匹配任意字符并误删相邻实体缓存）；消息队列前缀正则同步改为正确的后缀通配。
+  - `Utils.TransHtml` 与 `WebUtil.UpLoadFile` 用 `PathHelper.CombinePath` 取代硬编码 `"\\"`，并给 `TransHtml` 的 `StringWriter` / `FileStream` 补 `using` 确保异常时释放句柄（保留原有路径消毒与防穿越语义）。
 
 ## [1.2.2026.918] - 2026-09-18
 

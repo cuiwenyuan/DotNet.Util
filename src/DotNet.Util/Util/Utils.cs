@@ -778,21 +778,21 @@ namespace DotNet.Util
         public void TransHtml(string path, string outpath)
         {
             var page = new Page();
-            var writer = new StringWriter();
-            page.Server.Execute(path, writer);
-            FileStream fs;
-            if (File.Exists(page.Server.MapPath("") + "\\" + outpath))
+            using (var writer = new StringWriter())
             {
-                File.Delete(page.Server.MapPath("") + "\\" + outpath);
-                fs = File.Create(page.Server.MapPath("") + "\\" + outpath);
+                page.Server.Execute(path, writer);
+                // 修复 R13-3：用 PathHelper.CombinePath 替代硬编码 "\"，并以 using 确保异常时仍能释放文件句柄
+                var outputPath = PathHelper.CombinePath(page.Server.MapPath(""), outpath);
+                if (File.Exists(outputPath))
+                {
+                    File.Delete(outputPath);
+                }
+                using (var fs = File.Create(outputPath))
+                {
+                    var bt = Encoding.UTF8.GetBytes(writer.ToString());
+                    fs.Write(bt, 0, bt.Length);
+                }
             }
-            else
-            {
-                fs = File.Create(page.Server.MapPath("") + "\\" + outpath);
-            }
-            var bt = Encoding.UTF8.GetBytes(writer.ToString());
-            fs.Write(bt, 0, bt.Length);
-            fs.Close();
         }
 
         /// <summary>

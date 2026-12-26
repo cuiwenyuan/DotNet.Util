@@ -99,7 +99,8 @@ namespace DotNet.Business
             var cacheKeyEntity = CurrentTableName + ".Entity.";
             if (id == 0)
             {
-                CacheUtil.RemoveByRegex("^" + cacheKeyEntity + "+\\d+$");
+                // 修复 R13-2：转义表名并去掉 '.' 后误加的 '+'，避免正则误删其它实体缓存
+                CacheUtil.RemoveByRegex("^" + Regex.Escape(cacheKeyEntity) + "\\d+$");
             }
             else
             {

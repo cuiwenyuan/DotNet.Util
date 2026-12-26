@@ -2,6 +2,8 @@
 // All Rights Reserved. Copyright (c) 2026, DotNet.
 //-----------------------------------------------------------------
 
+using System.Text.RegularExpressions;
+
 namespace DotNet.Business
 {
     using Util;
@@ -56,7 +58,8 @@ namespace DotNet.Business
             var cacheKeyEntity = CurrentTableName + ".Entity.";
             if (id == 0)
             {
-                CacheUtil.RemoveByRegex("^" + cacheKeyEntity + "+\\d+$");
+                // 修复 R13-2：转义表名中的正则元字符，去掉 '.' 后误加的 '+'（原 ".+\d+" 会匹配任意字符并误删其它缓存）
+                CacheUtil.RemoveByRegex("^" + Regex.Escape(cacheKeyEntity) + "\\d+$");
             }
             else
             {
@@ -80,7 +83,8 @@ namespace DotNet.Business
             var cacheKeyEntity = CurrentTableName + ".Entity.";
             if (id == 0)
             {
-                CacheUtil.RemoveByRegex("^" + cacheKeyEntity + "+\\d+$");
+                // 修复 R13-2：转义表名中的正则元字符，去掉 '.' 后误加的 '+'（原 ".+\d+" 会匹配任意字符并误删其它缓存）
+                CacheUtil.RemoveByRegex("^" + Regex.Escape(cacheKeyEntity) + "\\d+$");
             }
             else
             {
@@ -104,7 +108,8 @@ namespace DotNet.Business
             var cacheKeyEntity = CurrentTableName + ".Entity.";
             if (id.IsNullOrEmpty())
             {
-                CacheUtil.RemoveByRegex("^" + cacheKeyEntity + "+\\w+$");
+                // 修复 R13-2：同上，精确匹配 "<表名>.Entity.<数字/字母>" 实体键
+                CacheUtil.RemoveByRegex("^" + Regex.Escape(cacheKeyEntity) + "\\w+$");
             }
             else
             {

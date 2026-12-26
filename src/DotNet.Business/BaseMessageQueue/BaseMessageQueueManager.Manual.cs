@@ -7,6 +7,7 @@
 using System;
 using System.Data;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace DotNet.Business
 {
@@ -47,7 +48,8 @@ namespace DotNet.Business
             CacheUtil.Remove(cacheKeyList);
             CacheUtil.Remove(cacheKeyListEmail);
             CacheUtil.Remove(cacheKeyListSms);
-            CacheUtil.RemoveByRegex("^" + cacheKeyPrefix + "+\\*?$");
+            // 修复 R13-2：转义前缀并改用正确的后缀通配，原 "+(\*)?" 只匹配末字符重复，实际未覆盖前缀子键
+            CacheUtil.RemoveByRegex("^" + Regex.Escape(cacheKeyPrefix) + "(?:\\..*)?$");
             result = CacheUtil.Remove(cacheKey);
             return result;
         }

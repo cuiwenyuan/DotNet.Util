@@ -62,6 +62,8 @@ namespace DotNet.Util
                     var dic = new Dictionary<string, string>(StringComparer.Ordinal);
                     var key = string.Empty;
                     var value = PoolUtil.StringBuilder.Get();
+                    // 修复 R13-1：记录当前值是否以引号开始，取代 json[i - 5] == ':' 的位置猜测
+                    var valueWasQuoted = false;
                     var cs = new CharState();
                     try
                     {
@@ -89,6 +91,11 @@ namespace DotNet.Util
                                     break;
                                 }
                             }
+                            else if (cs.ValueStart == 2 || cs.ValueStart == 3)
+                            {
+                                // 开引号进入字符串值（SetCharState 返回 true 且 ValueStart 置为 2/3）
+                                valueWasQuoted = true;
+                            }
                             else if (cs.ChildrenStart)//正常字符，值状态下。
                             {
                                 var item = json.Substring(i);
@@ -112,21 +119,16 @@ namespace DotNet.Util
                             {
                                 if (!key.IsNullOrEmpty() && !dic.ContainsKey(key))
                                 {
-                                    //if (value != string.Empty)
-                                    //{
-                                    //i >= 5 防止越界访问 json[i - 5] 导致 IndexOutOfRangeException
-                                    var isNull = i >= 5 && json[i - 5] == ':' && json[i] != '"' && value.Length == 4 && value.ToString() == "null";
-                                    if (isNull)
-                                    {
-                                        value.Length = 0;
-                                    }
-                                    dic.Add(key, value.ToString());
-
-                                    //}
+                                    var text = value.ToString();
+                                    // 仅未加引号的字面量 null 视为空值；带引号的 "null" 保留为字符串
+                                    var trimmed = text.Trim();
+                                    var isNull = !valueWasQuoted && trimmed.Length == 4 && trimmed == "null";
+                                    dic.Add(key, isNull ? string.Empty : text);
                                 }
                                 cs.SetDicValue = false;
                                 key = string.Empty;
                                 value.Length = 0;
+                                valueWasQuoted = false;
                             }
 
                             if (!cs.JsonStart && dic.Count > 0)
