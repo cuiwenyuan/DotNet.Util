@@ -122,6 +122,10 @@ namespace DotNet.Util
             {
                 BaseSystemInfo.DateTimeLongFormat = ConfigurationManager.AppSettings["DateTimeLongFormat"];
             }
+            if (ConfigurationManager.AppSettings["UseInvariantCultureForConvertToString"] != null)
+            {
+                BaseSystemInfo.UseInvariantCultureForConvertToString = ConfigurationManager.AppSettings["UseInvariantCultureForConvertToString"].Equals(true.ToString(), StringComparison.OrdinalIgnoreCase);
+            }
 
             if (ConfigurationManager.AppSettings["SoftName"] != null)
             {
@@ -384,6 +388,10 @@ namespace DotNet.Util
             if (ConfigurationManager.AppSettings["EncryptDbConnection"] != null)
             {
                 BaseSystemInfo.EncryptDbConnection = ConfigurationManager.AppSettings["EncryptDbConnection"].Equals(true.ToString(), StringComparison.OrdinalIgnoreCase);
+            }
+            if (ConfigurationManager.AppSettings["EnableSqlServerOffsetFetch"] != null)
+            {
+                BaseSystemInfo.EnableSqlServerOffsetFetch = ConfigurationManager.AppSettings["EnableSqlServerOffsetFetch"].Equals(true.ToString(), StringComparison.OrdinalIgnoreCase);
             }
 
             if (ConfigurationManager.AppSettings["UserCenterDbConnection"] != null)

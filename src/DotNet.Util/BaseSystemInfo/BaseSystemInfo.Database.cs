@@ -47,6 +47,14 @@ namespace DotNet.Util
         /// </summary>
         public static bool EncryptDbConnection = false;
 
+        /// <summary>
+        /// 是否启用 SQL Server OFFSET/FETCH 分页。
+        /// 默认 false：所有 SQL Server 版本的分页继续沿用原 ROW_NUMBER 拼法，也不做版本探测。
+        /// 设为 true 后，仅当数据库为 SQL Server 且主版本 ≥ 11（SQL Server 2012+）时才改用 OFFSET/FETCH；2008/2008 R2、版本未知或非 SQL Server 仍回退 ROW_NUMBER。
+        /// 可通过配置键 EnableSqlServerOffsetFetch 变更（AppSettings 或 UserConfig XML，配置存在时覆盖代码值）。
+        /// </summary>
+        public static bool EnableSqlServerOffsetFetch = false;
+
         #region UserCenter
         /// <summary>
         /// 用户数据库类别

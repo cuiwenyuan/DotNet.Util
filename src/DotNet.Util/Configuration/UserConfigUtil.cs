@@ -674,6 +674,10 @@ namespace DotNet.Util
             {
                 BaseSystemInfo.DateTimeLongFormat = GetValue(_xmlDocument, "DateTimeLongFormat");
             }
+            if (Exists("UseInvariantCultureForConvertToString"))
+            {
+                BaseSystemInfo.UseInvariantCultureForConvertToString = string.Compare(GetValue(_xmlDocument, "UseInvariantCultureForConvertToString"), "TRUE", true, CultureInfo.CurrentCulture) == 0;
+            }
             if (Exists("SoftName"))
             {
                 BaseSystemInfo.SoftName = GetValue(_xmlDocument, "SoftName");
@@ -1019,6 +1023,10 @@ namespace DotNet.Util
             BaseSystemInfo.CardTicketDbConnection = BaseSystemInfo.CardTicketDbConnectionString;
             BaseSystemInfo.MdmDbConnection = BaseSystemInfo.MdmDbConnectionString;
 
+            if (Exists("EnableSqlServerOffsetFetch"))
+            {
+                BaseSystemInfo.EnableSqlServerOffsetFetch = string.Compare(GetValue(_xmlDocument, "EnableSqlServerOffsetFetch"), "TRUE", true, CultureInfo.CurrentCulture) == 0;
+            }
             if (Exists("EncryptDbConnection"))
             {
                 BaseSystemInfo.EncryptDbConnection = string.Compare(GetValue(_xmlDocument, "EncryptDbConnection"), "TRUE", true, CultureInfo.CurrentCulture) == 0;
@@ -1454,6 +1462,7 @@ namespace DotNet.Util
             SetValue(xmlDocument, "DateFormat", BaseSystemInfo.DateFormat);
             SetValue(xmlDocument, "DateTimeFormat", BaseSystemInfo.DateTimeFormat);
             SetValue(xmlDocument, "DateTimeLongFormat", BaseSystemInfo.DateTimeLongFormat);
+            SetValue(xmlDocument, "UseInvariantCultureForConvertToString", BaseSystemInfo.UseInvariantCultureForConvertToString.ToString());
             SetValue(xmlDocument, "Host", BaseSystemInfo.Host);
             SetValue(xmlDocument, "Port", BaseSystemInfo.Port.ToString());
             SetValue(xmlDocument, "MobileHost", BaseSystemInfo.MobileHost);
@@ -1496,6 +1505,7 @@ namespace DotNet.Util
             SetValue(xmlDocument, "SupplierPortalDbType", BaseSystemInfo.SupplierPortalDbType.ToString());
 
             SetValue(xmlDocument, "EncryptDbConnection", BaseSystemInfo.EncryptDbConnection.ToString());
+            SetValue(xmlDocument, "EnableSqlServerOffsetFetch", BaseSystemInfo.EnableSqlServerOffsetFetch.ToString());
             SetValue(xmlDocument, "UserCenterDbConnection", BaseSystemInfo.UserCenterDbConnectionString);
             SetValue(xmlDocument, "MessageDbConnection", BaseSystemInfo.MessageDbConnectionString);
             SetValue(xmlDocument, "BusinessDbConnection", BaseSystemInfo.BusinessDbConnectionString);

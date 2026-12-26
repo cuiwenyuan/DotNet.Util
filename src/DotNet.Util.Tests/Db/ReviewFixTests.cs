@@ -81,14 +81,14 @@ namespace DotNet.Util.Tests.Db
         [Fact]
         public void SqlServerOffsetFetch_RequiresOptInAndMajorVersion11()
         {
-            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            var previous = BaseSystemInfo.EnableSqlServerOffsetFetch;
             try
             {
-                Assert.False(DbUtil.EnableSqlServerOffsetFetch);
-                DbUtil.EnableSqlServerOffsetFetch = false;
+                Assert.False(BaseSystemInfo.EnableSqlServerOffsetFetch);
+                BaseSystemInfo.EnableSqlServerOffsetFetch = false;
                 Assert.False(DbUtil.SupportsSqlServerOffsetFetch(new TestDbHelper { ServerVersion = "11.0.2100.60" }));
 
-                DbUtil.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
                 Assert.False(DbUtil.SupportsSqlServerOffsetFetch(null));
                 Assert.Equal(0, DbUtil.GetSqlServerMajorVersion(null));
                 Assert.Equal(0, DbUtil.GetSqlServerMajorVersion("not-a-version"));
@@ -99,7 +99,7 @@ namespace DotNet.Util.Tests.Db
             }
             finally
             {
-                DbUtil.EnableSqlServerOffsetFetch = previous;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = previous;
             }
         }
 
@@ -115,10 +115,10 @@ namespace DotNet.Util.Tests.Db
         [Fact]
         public void GetDataTableByPage_SqlServer2012_TableNameOverload_EmitsAliasForSubquery()
         {
-            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            var previous = BaseSystemInfo.EnableSqlServerOffsetFetch;
             try
             {
-                DbUtil.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
                 var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
 
                 helper.GetDataTableByPage("SELECT * FROM UserInfo", "Id", 2, 10, "Id > 0", null, "Id ASC");
@@ -129,17 +129,17 @@ namespace DotNet.Util.Tests.Db
             }
             finally
             {
-                DbUtil.EnableSqlServerOffsetFetch = previous;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = previous;
             }
         }
 
         [Fact]
         public void ExecuteReaderByPage_SqlServer2012_TableNameOverload_EmitsAliasForSubquery()
         {
-            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            var previous = BaseSystemInfo.EnableSqlServerOffsetFetch;
             try
             {
-                DbUtil.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
                 var helper = new CapturingReaderHelper { ServerVersion = "15.0.2000.5" };
 
                 using var reader = helper.ExecuteReaderByPage("SELECT * FROM UserInfo", "*", 2, 10, "Id > 0", (IDbDataParameter[])null, "Id ASC");
@@ -147,7 +147,7 @@ namespace DotNet.Util.Tests.Db
             }
             finally
             {
-                DbUtil.EnableSqlServerOffsetFetch = previous;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = previous;
             }
         }
 
@@ -204,10 +204,10 @@ namespace DotNet.Util.Tests.Db
         [Fact]
         public void GetDataTableByPage_SqlServer2012_CustomSqlOverload_EmitsDerivedTableAlias()
         {
-            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            var previous = BaseSystemInfo.EnableSqlServerOffsetFetch;
             try
             {
-                DbUtil.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
                 var helper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
 
                 // 第 212 行重载内部会经 ToTableName() 把 SELECT 包成无别名 (SELECT ...)
@@ -224,17 +224,17 @@ namespace DotNet.Util.Tests.Db
             }
             finally
             {
-                DbUtil.EnableSqlServerOffsetFetch = previous;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = previous;
             }
         }
 
         [Fact]
         public void TableNameSubquery_RowNumberBranch_AlsoEmitsDerivedTableAlias()
         {
-            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            var previous = BaseSystemInfo.EnableSqlServerOffsetFetch;
             try
             {
-                DbUtil.EnableSqlServerOffsetFetch = false; // 默认 ROW_NUMBER 分支
+                BaseSystemInfo.EnableSqlServerOffsetFetch = false; // 默认 ROW_NUMBER 分支
                 var dtHelper = new CapturingFillHelper { ServerVersion = "15.0.2000.5" };
                 dtHelper.GetDataTableByPage("SELECT Id FROM UserInfo", "Id", 2, 10, "", (IDbDataParameter[])null, "Id ASC");
                 Assert.Equal("SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY Id ASC) AS RowIndex, Id FROM (SELECT Id FROM UserInfo) T ) AS PageTable WHERE RowIndex <=20 AND RowIndex >10 ", dtHelper.LastSql);
@@ -248,7 +248,7 @@ namespace DotNet.Util.Tests.Db
             }
             finally
             {
-                DbUtil.EnableSqlServerOffsetFetch = previous;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = previous;
             }
         }
 

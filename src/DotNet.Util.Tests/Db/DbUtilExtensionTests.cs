@@ -459,10 +459,10 @@ namespace DotNet.Util.Tests.Db
         [Fact]
         public void GetDataTableByPage_SqlServer2012_UsesOffsetFetch()
         {
-            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            var previous = BaseSystemInfo.EnableSqlServerOffsetFetch;
             try
             {
-                DbUtil.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
                 var stub = new StubDbHelper { ServerVersion = "11.0.2100.60" };
                 stub.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", "", null, "Id", "ASC");
 
@@ -472,19 +472,19 @@ namespace DotNet.Util.Tests.Db
             }
             finally
             {
-                DbUtil.EnableSqlServerOffsetFetch = previous;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = previous;
             }
         }
 
         [Fact]
         public void GetDataTableByPage_SqlServer2012_DefaultsToRowNumber_UntilOffsetOptIn()
         {
-            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            var previous = BaseSystemInfo.EnableSqlServerOffsetFetch;
             try
             {
                 // 默认关闭：即便 SQL Server 2012+（主版本 11 / 15）也继续走 ROW_NUMBER
-                Assert.False(DbUtil.EnableSqlServerOffsetFetch);
-                DbUtil.EnableSqlServerOffsetFetch = false;
+                Assert.False(BaseSystemInfo.EnableSqlServerOffsetFetch);
+                BaseSystemInfo.EnableSqlServerOffsetFetch = false;
                 var stub2012 = new StubDbHelper { ServerVersion = "11.0.2100.60" };
                 stub2012.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", "", null, "Id", "ASC");
                 Assert.Contains("ROW_NUMBER()", stub2012.LastSql);
@@ -492,7 +492,7 @@ namespace DotNet.Util.Tests.Db
 
                 var stub2019 = new StubDbHelper { ServerVersion = "15.0.2000.5" };
                 // 开启开关后 2012+ 才切到 OFFSET/FETCH
-                DbUtil.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
                 stub2019.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", "", null, "Id", "ASC");
                 Assert.Contains("OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY", stub2019.LastSql);
 
@@ -504,7 +504,7 @@ namespace DotNet.Util.Tests.Db
             }
             finally
             {
-                DbUtil.EnableSqlServerOffsetFetch = previous;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = previous;
             }
         }
 
@@ -890,10 +890,10 @@ namespace DotNet.Util.Tests.Db
         [Fact]
         public void GetDataTableByPage_Sql_SqlServer2012_UsesOffsetFetch()
         {
-            var previous = DbUtil.EnableSqlServerOffsetFetch;
+            var previous = BaseSystemInfo.EnableSqlServerOffsetFetch;
             try
             {
-                DbUtil.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
                 var stub = new StubDbHelper { ServerVersion = "15.0.2000.5" };
                 stub.GetDataTableByPage(100, 2, 10, "SELECT * FROM UserInfo", null, "Id", "ASC");
 
@@ -902,7 +902,7 @@ namespace DotNet.Util.Tests.Db
             }
             finally
             {
-                DbUtil.EnableSqlServerOffsetFetch = previous;
+                BaseSystemInfo.EnableSqlServerOffsetFetch = previous;
             }
         }
 

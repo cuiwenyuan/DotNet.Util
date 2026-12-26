@@ -175,22 +175,22 @@ namespace DotNet.Util.Tests.Util
         public void ConvertToString_DefaultsToCurrentCulture_AndSupportsInvariantOptIn()
         {
             var previousCulture = CultureInfo.CurrentCulture;
-            var previousSwitch = BaseUtil.UseInvariantCultureForConvertToString;
+            var previousSwitch = BaseSystemInfo.UseInvariantCultureForConvertToString;
             try
             {
-                Assert.False(BaseUtil.UseInvariantCultureForConvertToString);
-                BaseUtil.UseInvariantCultureForConvertToString = false;
+                Assert.False(BaseSystemInfo.UseInvariantCultureForConvertToString);
+                BaseSystemInfo.UseInvariantCultureForConvertToString = false;
                 CultureInfo.CurrentCulture = new CultureInfo("de-DE");
                 // 默认保持原行为：随 CurrentCulture（de-DE 小数点为逗号）
                 Assert.Equal("1234,56", BaseUtil.ConvertToString(1234.56d));
 
-                BaseUtil.UseInvariantCultureForConvertToString = true;
+                BaseSystemInfo.UseInvariantCultureForConvertToString = true;
                 Assert.Equal("1234.56", BaseUtil.ConvertToString(1234.56d));
             }
             finally
             {
                 CultureInfo.CurrentCulture = previousCulture;
-                BaseUtil.UseInvariantCultureForConvertToString = previousSwitch;
+                BaseSystemInfo.UseInvariantCultureForConvertToString = previousSwitch;
             }
         }
 

@@ -10,6 +10,7 @@ namespace DotNet.Util.Tests.Util
     /// 测试进程无法注入配置值；而 Get*Config 各方法均为 null 判断（无配置时跳过赋值，不抛异常）。
     /// 因此这里验证：无配置环境下 AppSettings 空 key 返回空串、GetConfig 及各子方法可安全调用。
     /// </summary>
+    [Collection(CompatibilitySwitchTestCollection.Name)]
     public class ConfigurationUtilTests
     {
         [Fact]
@@ -42,6 +43,39 @@ namespace DotNet.Util.Tests.Util
         {
             var ex = Record.Exception(() => ConfigurationUtil.GetDatabaseConfig());
             Assert.Null(ex);
+        }
+
+        [Fact]
+        public void GetConfig_WhenSwitchKeysAbsent_DoesNotOverwriteCodeAssignedValues()
+        {
+            var prevOffset = BaseSystemInfo.EnableSqlServerOffsetFetch;
+            var prevInvariant = BaseSystemInfo.UseInvariantCultureForConvertToString;
+            try
+            {
+                // 测试宿主 AppSettings 未配置这两个 key：GetConfig / GetDatabaseConfig 不应覆盖代码赋值
+                BaseSystemInfo.EnableSqlServerOffsetFetch = true;
+                BaseSystemInfo.UseInvariantCultureForConvertToString = true;
+
+                ConfigurationUtil.GetDatabaseConfig();
+                ConfigurationUtil.GetConfig();
+
+                Assert.True(BaseSystemInfo.EnableSqlServerOffsetFetch);
+                Assert.True(BaseSystemInfo.UseInvariantCultureForConvertToString);
+
+                BaseSystemInfo.EnableSqlServerOffsetFetch = false;
+                BaseSystemInfo.UseInvariantCultureForConvertToString = false;
+
+                ConfigurationUtil.GetDatabaseConfig();
+                ConfigurationUtil.GetConfig();
+
+                Assert.False(BaseSystemInfo.EnableSqlServerOffsetFetch);
+                Assert.False(BaseSystemInfo.UseInvariantCultureForConvertToString);
+            }
+            finally
+            {
+                BaseSystemInfo.EnableSqlServerOffsetFetch = prevOffset;
+                BaseSystemInfo.UseInvariantCultureForConvertToString = prevInvariant;
+            }
         }
 
         [Fact]

@@ -100,6 +100,14 @@ namespace DotNet.Util
         public static string DateTimeLongFormat = "yyyy-MM-dd HH:mm:ss.fffffff zzz";
 
         /// <summary>
+        /// ConvertToString 是否使用 InvariantCulture 格式化非 string 入参。
+        /// 默认 false：沿用 CurrentCulture（与原实现 Convert.ToString(targetValue) 完全一致）；
+        /// 设为 true 后使用 CultureInfo.InvariantCulture（小数点固定 '.'、日期固定 MM/dd/yyyy HH:mm:ss 等）。
+        /// 可通过配置键 UseInvariantCultureForConvertToString 变更（AppSettings 或 UserConfig XML，配置存在时覆盖代码值）。
+        /// </summary>
+        public static bool UseInvariantCultureForConvertToString = false;
+
+        /// <summary>
         /// 当前软件Id
         /// </summary>
         public static string SoftName = string.Empty;
