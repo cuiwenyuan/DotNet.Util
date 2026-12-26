@@ -41,7 +41,7 @@ namespace DotNet.Util
             try
             {
                 var url = "https://sp0.baidu.com/8aQDcjqpAAV3otqbppnN2DJv/api.php?query=" + ip + "&resource_id=6006&ie=utf8&oe=gbk&format=json";
-                res = HttpUtil.Get(url, Encoding.GetEncoding("GBK"));
+                res = HttpUtil.Get(url, EncodingUtil.GetEncoding("GBK"));
                 var resjson = res.ToObject<obj>();
                 res = resjson.data[0].location;
             }

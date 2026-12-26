@@ -110,6 +110,18 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - 区域性（`InvariantCulture`/`Invariant` API）：`BaseUtil.ConvertToDateToString`、`BaseUtil.GetDateTime`、`BaseLogonLogManager.Report.GetDailyLogin` 的 SQL 日期字面量（th-TH 下原输出佛历年份）、`FileUtil.GetFileSize`（de-DE 下原输出 `1,5 GB`）、`LogUtil` 日志文件名（原 th-TH 下生成 2569 年文件名）、`FileLogUtil`/`BaseUtil`/`DbHelper`/`MemoryUtil`/`BaseSequenceManager`/`BaseUserLogonManager` 日志时间戳、`BaseUserManager.Manual.Mail` 登录通知时间、`SmsUtil.Aliyun` 的 `SpecialUrlEncode`/`MySign`、`BaseUserManager.EncryptUserPassword`、`ValidateUtil.IsVIN`、`Utils`（`CleanInput`/`FindNoUtf8File`/`ValidateStr` 规则类型/`GetFileExtName`）、`WebUtil.LogOn` 的 `Charset` 比较（并补 null 保护）、`DotNet.Web.UI.BasePage.BasePage` 的 `url.ToLower()`。
   - 正则超时/健壮性：`Validator`（`IsNumeric`/`IsDouble`）、`EncodingUtil.Utf8DetectionRegex`（5 秒）、`IpUtil.Ipv4Regex`、`SQLBuilder.RegSeq`、`DbHelper.Method` 的 SQL 参数替换 `Regex.Replace` 均补 1~5 秒超时；`Utils.CleanInput` 补 null 保护；`SmsUtil.Aliyun.MySign` 的 `HMACSHA1` 用 `using` 释放。
   - 新增 `Round16FixTests`（net8.0 17 例 / net48 17 例）及 `DbUtilExtensionTests` 分页 SQL 回归 3 例。
+- **第 17 轮复查修复**：
+  - `EncodingUtil.DetectSuspiciousUTF8SequenceLength` 差一越界：条件 `buf.Length >= pos + 2` 在 `pos == Length - 2` 时成立但随后读取 `buf[pos + 2]` 越界；数据倒数第二字节为 `0xE2` 且 ANSI 代码页为多字节（如 zh-CN=936）时 `EncodingUtil.Detect`（`CsvUtil.ToDataTable` 等调用方）会抛 `IndexOutOfRangeException`。改为严格大于，并补回归用例。
+  - 新增 `EncodingUtil.GetEncoding(string)`：按名称获取编码，.NET Core/5+ 下首次遇到 `GBK`/`gb2312` 等 ANSI 代码页（未注册 `CodePagesEncodingProvider` 时抛 `ArgumentException`“is not a supported encoding name”）自动注册后重试；替换 `LocationUtil.GetLocation`（原 `Encoding.GetEncoding("GBK")` 在 .NET Core 上抛异常被 catch 吞掉，导致百度兜底查询永远返回空）、`WebUtil.LogOn.SaveCookie`（`gb2312`）、`MailUtil.Send`（正文/主题编码 3 处）与 `SecretUtil.EncodeBase64`/`DecodeBase64` 的直接调用。
+  - `MailUtil.Send` 收件人/密送解析：原实现只按 `,` 或 `;` 其中一种切分且不 Trim，`"a@x.com, b@x.com"` 会把带前导空格的地址交给 `MailAddress` 抛 `FormatException` 导致发送失败，同时含 `,` 与 `;` 时后半段整段漏拆；现统一按中英文逗号/分号切分并去除空白与空项。
+  - `HttpUtil` 响应/请求流泄漏：`Get(string, Encoding, Hashtable)` 原先缺少 `finally` 未释放 `WebResponse`（成功路径连接不归还连接池）；`Delete` 的 `finally` 未与 `Post`/`Put` 对齐释放 `StreamWriter`。
+  - `Validation` 空值健壮性：`IsDateTime`/`IsEmail`/`IsMobile`/`IsPassword`/`IsLoginName`/`IsQq` 传入 `null` 时原抛 `NullReferenceException`/`ArgumentNullException`，现统一返回 `false`。
+  - `CsvUtil`：`ExportCsv(DataSet)` / `GetResponseCsv(DataSet)` 拼接多张表时未补换行，上一张表末行与下一张表表头粘在同一行导致 CSV 损坏；表头写分隔符改用显式首列标记（原用 `sb.Length > 0`，首列列名为空时会漏分隔符）；`GetResponseCsv(DataSet)` 补传被忽略的 `fieldList`；DataSet 导出改为 `Return()` 归还池化 `StringBuilder`。
+  - `Paging.SortDirection` 赋 `null` 原抛 `NullReferenceException`，改为 `string.Equals` 回退 `"DESC"`。
+  - `Utils.GetTrueForumPath`：`Substring(IndexOf, LastIndexOf + 1)` 第二参为长度而非结束下标，路径不以 `/` 开头时可能越界，改为 `last - first + 1`；`Utils.FormatBytesStr`、`SQLBuilder`/`DbHelper.Method` 的 `Trace.WriteLine` 时间戳补 `InvariantCulture`。
+  - `Db/Expression/ReflectionUtil.ReplaceDataTableColumnType<OldType, NewType>` 新列类型原硬编码 `typeof(byte[])`（与 `NewType` 不符，传 `string` 等类型写入时抛 `ArgumentException`），改为按 `NewType` 推导（可空类型取底层类型）。
+  - `StringUtil` 空值健壮性：`ConvertToCamel`（原对 `null` 调 `.Length` 抛 NRE）、`StringToUnicode`、`BytesToHexString`、`SplitMobile`、`IsAllEnglishLetterUpperCase`/`LowerCase` 补空值返回。
+  - 新增 `Round17FixTests`（9 例，net8.0 9/9、net48 9/9；含 `EncodingUtil.Detect` 触发越界的数据、`MailUtil.SplitMailAddresses` 反射用例、`gb2312`/`GBK` 编码获取与 Base64 往返、`CsvUtil` 多表导出等）。
 
 ## [1.2.2026.918] - 2026-09-18
 

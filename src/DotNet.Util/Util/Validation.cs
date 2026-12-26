@@ -134,6 +134,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsDateTime(string strDate)
         {
+            // 修复 R17：null 时 Regex.IsMatch 会抛 ArgumentNullException，校验方法应返回 false
+            if (string.IsNullOrEmpty(strDate))
+            {
+                return false;
+            }
             return DateTimeRegex.IsMatch(strDate);
         }
 
@@ -144,9 +149,12 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsEmail(string email)
         {
+            // 修复 R17：null 时 email.Trim() 抛 NRE
+            if (string.IsNullOrEmpty(email))
+            {
+                return false;
+            }
             email = email.Trim();
-            const string regexString =
-                @"^([a-zA-Z0-9_\-\.]+)@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.)|(([a-zA-Z0-9\-]+\.)+))([a-zA-Z]{2,4}|[0-9]{1,3})(\]?)$";
             return EmailRegex.IsMatch(email);
         }
 
@@ -157,6 +165,11 @@ namespace DotNet.Util
         /// <returns>成功与否</returns>
         public static bool IsMobile(string mobile)
         {
+            // 修复 R17：null 时 Regex.IsMatch 会抛 ArgumentNullException
+            if (string.IsNullOrEmpty(mobile))
+            {
+                return false;
+            }
             // 修复 R8-5：原白名单仅覆盖 13/15/18/147，缺少 14/16/17/19 号段，导致大量合法号码被拒。
             // 中国大陆手机号共 11 位，第 1 位为 1、第 2 位为 3-9，覆盖全部已分配号段。
             var format = @"^1[3-9][0-9]{9}$";
@@ -170,6 +183,11 @@ namespace DotNet.Util
         /// <returns>成功与否</returns>
         public static bool IsPassword(string password)
         {
+            // 修复 R17：null 时 Regex.IsMatch 会抛 ArgumentNullException
+            if (string.IsNullOrEmpty(password))
+            {
+                return false;
+            }
             // 6-20位
             var format = @"^\S{6,20}$";
             return Regex.IsMatch(password, format, RegexOptions.None, TimeSpan.FromSeconds(1));
@@ -182,6 +200,11 @@ namespace DotNet.Util
         /// <returns>成功与否</returns>
         public static bool IsLoginName(string loginName)
         {
+            // 修复 R17：null 时 Regex.IsMatch 会抛 ArgumentNullException
+            if (string.IsNullOrEmpty(loginName))
+            {
+                return false;
+            }
             // 1-30位
             // \w 匹配字母或数字或下划线或汉字
             // \W 匹配任意不是字母，数字，下划线，汉字的字符
@@ -197,6 +220,11 @@ namespace DotNet.Util
         /// <returns>成功与否</returns>
         public static bool IsQq(string qq)
         {
+            // 修复 R17：null 时 Regex.IsMatch 会抛 ArgumentNullException
+            if (string.IsNullOrEmpty(qq))
+            {
+                return false;
+            }
             // 最多10位
             var format = @"^[1-9]*[1-9][0-9]*$";
             return Regex.IsMatch(qq, format, RegexOptions.None, TimeSpan.FromSeconds(1));

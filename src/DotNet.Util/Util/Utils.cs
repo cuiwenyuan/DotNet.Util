@@ -1336,16 +1336,17 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string FormatBytesStr(int bytes)
         {
+            // 修复 R17：显式 InvariantCulture（部分区域性负号字符不同）
             if (bytes > 1073741824)
-                return (bytes / 1073741824.0).ToString("0") + "G";
+                return (bytes / 1073741824.0).ToString("0", CultureInfo.InvariantCulture) + "G";
 
             if (bytes > 1048576)
-                return (bytes / 1048576.0).ToString("0") + "M";
+                return (bytes / 1048576.0).ToString("0", CultureInfo.InvariantCulture) + "M";
 
             if (bytes > 1024)
-                return (bytes / 1024.0).ToString("0") + "K";
+                return (bytes / 1024.0).ToString("0", CultureInfo.InvariantCulture) + "K";
 
-            return bytes + "Bytes";
+            return bytes.ToString(CultureInfo.InvariantCulture) + "Bytes";
         }
 
 
@@ -1454,9 +1455,17 @@ namespace DotNet.Util
         {
             var forumPath = HttpContext.Current.Request.Path;
             if (forumPath.LastIndexOf("/") != forumPath.IndexOf("/"))
-                forumPath = forumPath.Substring(forumPath.IndexOf("/"), forumPath.LastIndexOf("/") + 1);
+            {
+                // 修复 R17：Substring 第二参是长度而非结束下标，原 LastIndexOf("/") + 1 在路径不以 "/" 开头时会越界；
+                // 应取 [firstSlash, lastSlash] 闭区间
+                var firstSlash = forumPath.IndexOf("/");
+                var lastSlash = forumPath.LastIndexOf("/");
+                forumPath = forumPath.Substring(firstSlash, lastSlash - firstSlash + 1);
+            }
             else
+            {
                 forumPath = "/";
+            }
 
             return forumPath;
         }

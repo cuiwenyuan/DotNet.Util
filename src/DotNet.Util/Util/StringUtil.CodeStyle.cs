@@ -102,6 +102,11 @@ namespace DotNet.Util
         {
             //先Pascal
             var result = ConvertToPascal(fieldName, fieldDelimiter, allEnglishLetterUpperCaseToLowerCaseEnabled);
+            // 修复 R17：fieldName 为 null/空时 ConvertToPascal 返回 null，原实现直接访问 result.Length 抛 NRE
+            if (string.IsNullOrEmpty(result))
+            {
+                return result;
+            }
             //然后首字母小写
             if (result.Length == 1)
             {
@@ -121,6 +126,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsAllEnglishLetterUpperCase(string fieldName)
         {
+            // 修复 R17：null 时 foreach 抛 NRE（与空串一致返回 true）
+            if (string.IsNullOrEmpty(fieldName))
+            {
+                return true;
+            }
             var result = true;
             foreach (var t in fieldName)
             {
@@ -147,6 +157,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsAllEnglishLetterLowerCase(string fieldName)
         {
+            // 修复 R17：null 时 foreach 抛 NRE（与空串一致返回 true）
+            if (string.IsNullOrEmpty(fieldName))
+            {
+                return true;
+            }
             var result = true;
             foreach (var t in fieldName)
             {

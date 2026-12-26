@@ -26,6 +26,33 @@ namespace DotNet.Util
             + @")*\z", RegexOptions.None, TimeSpan.FromSeconds(5));
         #endregion
 
+        #region 按名称获取编码（跨运行时兼容 ANSI 代码页）
+        /// <summary>
+        /// 按名称获取编码。.NET Core/5+ 默认未注册 GBK/GB2312 等 ANSI 代码页，
+        /// 本方法在首次获取报 NotSupportedException 时自动注册 CodePagesEncodingProvider 后重试。
+        /// </summary>
+        /// <param name="name">编码名称，如 UTF-8、gb2312、GBK</param>
+        /// <returns>编码对象</returns>
+        public static Encoding GetEncoding(string name)
+        {
+            try
+            {
+                return Encoding.GetEncoding(name);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException)
+            {
+                // .NET Core/5+ 未注册 CodePagesEncodingProvider 时，按名称查 GBK/GB2312 会抛 ArgumentException
+                // （"is not a supported encoding name"）；注册后重试。若名称本身非法，重试仍会抛出原异常类型。
+#if NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                return Encoding.GetEncoding(name);
+#else
+                throw;
+#endif
+            }
+        }
+        #endregion
+
         #region 编码检测
         /// <summary>检测文件编码</summary>
         /// <param name="filename">文件名</param>
@@ -401,7 +428,9 @@ namespace DotNet.Util
                 {
                     if (second == 0x86 || second == 0x9C) return 2;
                 }
-                else if (buf.Length >= pos + 2 && first == 0xE2)
+                // 修复 R17：原条件 buf.Length >= pos + 2 存在差一错误——当 pos == Length - 2 时条件成立但取 buf[pos + 2] 越界，
+                // 数据末尾倒数第二个字节为 0xE2 时（且 ANSI 代码页为多字节如 zh-CN 936 走到此启发式）会抛 IndexOutOfRangeException
+                else if (buf.Length > pos + 2 && first == 0xE2)
                 {
                     var three = buf[pos + 2];
                     if (second == 0x80)

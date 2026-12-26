@@ -94,7 +94,7 @@ namespace DotNet.Util
             }
             set
             {
-                if (value.Equals("ASC", StringComparison.OrdinalIgnoreCase) || value.Equals("DESC", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(value, "ASC", StringComparison.OrdinalIgnoreCase) || string.Equals(value, "DESC", StringComparison.OrdinalIgnoreCase))
                 {
                     _sortDirection = value;
                 }

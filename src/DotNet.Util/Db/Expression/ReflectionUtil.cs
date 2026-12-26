@@ -383,13 +383,16 @@ namespace DotNet.Util
             }
 
             var nameMapping = new Dictionary<string, string>();
+            // 修复 R17：新列类型原硬编码为 typeof(byte[])，与泛型参数 NewType 不符
+            // （传入 string 等类型时写入行值会抛 ArgumentException）；改为按 NewType 推导（可空类型取底层类型）
+            var newColumnType = Nullable.GetUnderlyingType(typeof(NewType)) ?? typeof(NewType);
             for (int i = 0; i < needUpdateColumnIndexList.Count; i++)
             {
                 var oldColumnName = needUpdateColumnNameList[i];
                 var newColumnName = Guid.NewGuid().ToString("N");
                 nameMapping.Add(newColumnName, oldColumnName);
 
-                dt.Columns.Add(newColumnName, typeof(byte[])).SetOrdinal(needUpdateColumnIndexList[i]);
+                dt.Columns.Add(newColumnName, newColumnType).SetOrdinal(needUpdateColumnIndexList[i]);
                 for (int j = 0; j < dt.Rows.Count; j++)
                 {
                     //var c = (dt.Rows[j][oldColumnName]);

@@ -4,6 +4,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Mail;
 using System.Net.Mime;
@@ -92,7 +93,7 @@ namespace DotNet.Util
                                 LogUtil.WriteException(ex);
                             }
                         }
-                        message.BodyEncoding = Encoding.GetEncoding(encoding);
+                        message.BodyEncoding = EncodingUtil.GetEncoding(encoding);
                         message.Body = body;
                         message.Subject = subject;
                         if (isBodyHtml)
@@ -114,58 +115,19 @@ namespace DotNet.Util
                     {
                         using (var message = new MailMessage())
                         {
-                        //接收人邮箱地址
-                        if (!to.Contains(",") && !to.Contains(";"))
+                        // 接收人邮箱地址（修复 R17：支持逗号/分号混用及分隔符前后空白，原实现按单一分隔符切分且不 Trim，
+                        // 如 "a@x.com, b@x.com" 会把 " b@x.com" 直接交给 MailAddress 抛 FormatException 导致发送失败）
+                        foreach (var t in SplitMailAddresses(to))
                         {
-                            message.To.Add(new MailAddress(to));
-                        }
-                        else if (!string.IsNullOrWhiteSpace(to))
-                        {
-                            string[] tos = null;
-                            if (to.Contains(","))
-                            {
-                                tos = to.Split(",".ToCharArray());
-                            }
-                            else if (to.Contains(";"))
-                            {
-                                tos = to.Split(";".ToCharArray());
-                            }
-
-                            foreach (var t in tos)
-                            {
-                                if (!t.IsNullOrEmpty())
-                                {
-                                    message.To.Add(new MailAddress(t));
-                                }
-                            }
+                            message.To.Add(new MailAddress(t));
                         }
 
                         if (!BaseSystemInfo.MailBcc.IsNullOrEmpty())
                         {
-                            //message.Bcc.Add(new MailAddress(BaseSystemInfo.MailBcc));
-                            if (!BaseSystemInfo.MailBcc.Contains(",") && !BaseSystemInfo.MailBcc.Contains(";"))
+                            // 修复 R17：同收件人，支持逗号/分号混用与空白
+                            foreach (var t in SplitMailAddresses(BaseSystemInfo.MailBcc))
                             {
-                                message.Bcc.Add(new MailAddress(BaseSystemInfo.MailBcc));
-                            }
-                            else if (!string.IsNullOrWhiteSpace(BaseSystemInfo.MailBcc))
-                            {
-                                string[] bccs = null;
-                                if (BaseSystemInfo.MailBcc.Contains(","))
-                                {
-                                    bccs = BaseSystemInfo.MailBcc.Split(",".ToCharArray());
-                                }
-                                else if (BaseSystemInfo.MailBcc.Contains(";"))
-                                {
-                                    bccs = BaseSystemInfo.MailBcc.Split(";".ToCharArray());
-                                }
-
-                                foreach (var t in bccs)
-                                {
-                                    if (!t.IsNullOrEmpty())
-                                    {
-                                        message.Bcc.Add(new MailAddress(t));
-                                    }
-                                }
+                                message.Bcc.Add(new MailAddress(t));
                             }
                         }
 
@@ -197,9 +159,9 @@ namespace DotNet.Util
                                 LogUtil.WriteException(ex);
                             }
                         }
-                        message.BodyEncoding = Encoding.GetEncoding(encoding);
+                        message.BodyEncoding = EncodingUtil.GetEncoding(encoding);
                         message.Body = body;
-                        message.SubjectEncoding = Encoding.GetEncoding(encoding);
+                        message.SubjectEncoding = EncodingUtil.GetEncoding(encoding);
                         message.Subject = subject;
                         message.IsBodyHtml = isBodyHtml;
 
@@ -236,6 +198,26 @@ namespace DotNet.Util
             return result;
         }
         #endregion
+
+        /// <summary>
+        /// 拆分邮件地址列表：兼容中英文逗号/分号混用、分隔符前后空白，并去除空项（修复 R17）
+        /// </summary>
+        /// <param name="addresses">地址串</param>
+        /// <returns>去空白后的地址数组</returns>
+        private static string[] SplitMailAddresses(string addresses)
+        {
+            if (addresses.IsNullOrEmpty())
+            {
+                return new string[0];
+            }
+            return addresses
+                .Replace('，', ',')
+                .Replace('；', ';')
+                .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Trim())
+                .Where(t => t.Length > 0)
+                .ToArray();
+        }
 
         #region public static void AddAttachments(MailMessage mailMessage, string attachmentPaths)
         /// <summary>

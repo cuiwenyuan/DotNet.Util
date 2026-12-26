@@ -454,7 +454,7 @@ namespace DotNet.Util
         {
             // R9-14：移除 try/catch 静默吞异常，改为正确失败（无效编码/输入将抛出明确异常，
             // 而非静默返回原值，避免调用方误判编解码成功）
-            var bytes = Encoding.GetEncoding(codeType).GetBytes(code);
+            var bytes = EncodingUtil.GetEncoding(codeType).GetBytes(code);
             return Convert.ToBase64String(bytes);
         }
 
@@ -469,7 +469,7 @@ namespace DotNet.Util
             // R9-14：移除 try/catch 静默吞异常，改为正确失败（非法 Base64/编码将抛出明确异常，
             // 而非静默返回原值，避免调用方误判解码成功而使用损坏数据）
             var bytes = Convert.FromBase64String(code);
-            return Encoding.GetEncoding(codeType).GetString(bytes);
+            return EncodingUtil.GetEncoding(codeType).GetString(bytes);
         }
 
         /// <summary>

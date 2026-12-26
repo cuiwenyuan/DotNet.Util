@@ -397,6 +397,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string[] SplitMobile(string mobiles, bool mobileOnly = true, bool distinct = true)
         {
+            // 修复 R17：null 时 mobiles.Trim() 抛 NRE
+            if (string.IsNullOrEmpty(mobiles))
+            {
+                return new string[0];
+            }
             // 把常用的风格符号都用上，全角半角的
             mobiles = Regex.Replace(mobiles.Trim(), "\\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1));
             var mobile = mobiles.Replace("\r\n", "\r").Replace("，", ",").Replace("；", ",").Replace(";", ",")
@@ -448,6 +453,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string StringToUnicode(string target)
         {
+            // 修复 R17：null 时 target.ToCharArray() 抛 NRE
+            if (target == null)
+            {
+                return string.Empty;
+            }
             target = string.Equals(target, "N/A", StringComparison.OrdinalIgnoreCase) ? "" : target;
             var charbuffers = target.ToCharArray();
             byte[] buffer;
@@ -505,6 +515,11 @@ namespace DotNet.Util
         /// <returns></returns>
         public static string BytesToHexString(byte[] input)
         {
+            // 修复 R17：null 时 foreach 抛 NRE
+            if (input == null || input.Length == 0)
+            {
+                return string.Empty;
+            }
             var sb = PoolUtil.StringBuilder.Get();
             foreach (var t in input)
             {

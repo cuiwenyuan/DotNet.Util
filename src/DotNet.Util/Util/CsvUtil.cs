@@ -179,23 +179,22 @@ namespace DotNet.Util
 
             if (dt != null)
             {
+                // 修复 R17：原实现用 sb.Length > 0 判断是否追加分隔符，首列列名为空时写不出内容，
+                // sb.Length 仍为 0，第二列起全部漏掉分隔符导致列错位；改用显式的“是否首列”标记
+                var isFirstColumn = true;
+                var outputAllColumns = fieldList == null || fieldList.Count == 0;
                 foreach (DataColumn dc in dt.Columns)
                 {
-                    if (sb.Length > 0 && (fieldList == null || (fieldList != null && fieldList.ContainsKey(dc.ColumnName))))
+                    if (!outputAllColumns && !fieldList.ContainsKey(dc.ColumnName))
+                    {
+                        continue;
+                    }
+                    if (!isFirstColumn)
                     {
                         sb.Append(separator);
                     }
-                    if (fieldList == null || fieldList?.Count == 0)
-                    {
-                        WriteSpecialCharacter(dc.ColumnName, sb, separator);
-                    }
-                    else
-                    {
-                        if (fieldList.ContainsKey(dc.ColumnName))
-                        {
-                            WriteSpecialCharacter(dc.ColumnName, sb, separator);
-                        }
-                    }
+                    WriteSpecialCharacter(dc.ColumnName, sb, separator);
+                    isFirstColumn = false;
                 }
                 if (dt.Rows.Count > 0)
                 {
@@ -313,7 +312,18 @@ namespace DotNet.Util
             var sb = PoolUtil.StringBuilder.Get();
             foreach (DataTable dt in dataSet.Tables)
             {
-                sb.Append(GetCsvFormatData(dt, fieldList: fieldList, separator: separator).Return());
+                var tableCsv = GetCsvFormatData(dt, fieldList: fieldList, separator: separator).Return();
+                if (string.IsNullOrEmpty(tableCsv))
+                {
+                    continue;
+                }
+                // 修复 R17：单表导出末尾不带换行，原实现直接串联多张表，
+                // 上一张表最后一行会与下一张表的表头粘在同一行，生成损坏的 CSV；此处补换行分隔
+                if (sb.Length > 0 && sb[sb.Length - 1] != '\n')
+                {
+                    sb.Append('\n');
+                }
+                sb.Append(tableCsv);
             }
             return sb;
         }
@@ -353,7 +363,8 @@ namespace DotNet.Util
             //修复：使用 using 确保 StreamWriter 在异常路径也释放
             using (var sw = new StreamWriter(fileName, false, encoding ?? Encoding.UTF8))
             {
-                sw.WriteLine(GetCsvFormatData(dataSet, fieldList: fieldList, separator: separator).ToString());
+                // 修复 R17：池化 StringBuilder 须用 Return() 归还，原 ToString() 未归还
+                sw.WriteLine(GetCsvFormatData(dataSet, fieldList: fieldList, separator: separator).Return());
                 sw.Flush();
             }
         }
@@ -393,7 +404,8 @@ namespace DotNet.Util
             HttpContext.Current.Response.ContentEncoding = Encoding.GetEncoding("utf-8");
             HttpContext.Current.Response.AppendHeader("Content-disposition", "attachment;filename=" + fileName);
             HttpContext.Current.Response.ContentType = "application/ms-excel";
-            HttpContext.Current.Response.Write(GetCsvFormatData(dataSet).ToString());
+            // 修复 R17：原实现忽略 fieldList 且未归还池化 StringBuilder
+            HttpContext.Current.Response.Write(GetCsvFormatData(dataSet, fieldList: fieldList).Return());
             HttpContext.Current.Response.End();
             //读取文件下载
             //String OutTemplateCSV = Server.MapPath("~/DownLoadFiles/ExcelExport/Common/Log/LogGeneral.csv");

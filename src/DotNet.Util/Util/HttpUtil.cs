@@ -284,6 +284,8 @@ namespace DotNet.Util
             }
             finally
             {
+                // 修复 R17：与 Post/Put 对齐，异常路径也要释放请求流
+                sw?.Dispose();
                 response?.Dispose();
             }
             return responseStr;
@@ -401,6 +403,11 @@ namespace DotNet.Util
             catch (Exception)
             {
                 throw;
+            }
+            finally
+            {
+                // 修复 R17：原实现缺少 finally，成功路径下 WebResponse 不释放，持续占用连接池连接
+                response?.Dispose();
             }
             return responseStr;
         }
