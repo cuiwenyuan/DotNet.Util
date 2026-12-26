@@ -22,12 +22,14 @@
   111 个失败**全部**是 IntegrationTests（`DbUtilMethod`/`DbUtilQuery`/`DbUtilWrite`/`DbUtilAdvanced`/`DbHelper`/`SqlServerTestFixture`/`RedisUtil`/`QqwryUtil`），无外部依赖必 FAIL（预期）。
   偶发 112 失败（多 1 个非集成用例）= flaky，**重跑即恢复**；改动只是编译期标注时别误判成回归。
 - **2026-12-26 第 16 轮基线**：net8.0 非集成全量 **1358/1358**（5 s）；`DbUtil.IsSelectStatement` 已公开，分页子查询判定统一走它。
+- **2026-12-26 第 17 轮基线**：net8.0 非集成全量 **1367/1367**（6 s）；新增 `EncodingUtil.GetEncoding(string)`（见下）。
 - `IntegrationTests`（SQL Server/Redis/QQWry）无外部依赖必 FAIL（预期）。SQL Server 集成可用（本机 1433 实测为 10.50.6000 = SQL Server 2008 R2，不支持 OFFSET/FETCH；Windows 集成免密）：`export DUP_TEST_SQLSERVER='Server=127.0.0.1,1433;Database=master;Trusted_Connection=True;TrustServerCertificate=True;'`
 - flaky 判据：失败点轮换=并行竞争。`HttpUtilTests`（临时端口，`WebException:(410)Gone`，单跑 8/8）、`CacheUtilTests.RemoveByRegex`（共享静态缓存，单跑 3/3）。
 - net48 勿一次跑整个 Db 命名空间（217 例）→ SIGTERM + stdout 空 + 退出码 1；net48 验证拆 filter（net8.0 无限制）。
 - 切 `Msg.CurrentLanguage` 的断言类标 `[Collection(MsgTestCollection.Name)]`（DisableParallelization=true）。
 - ⚠️ **测试编译坑（2026-12-26）**：`Utils` 的字符串校验/日期方法（`IsValidEmail`/`IsCompriseStr`/`GetInArrayId`/`GetDate`/`GetStandardDateTime` 等）只包在 `Utils.cs` 的 `#if NET462_OR_GREATER` 里，net8.0 下不存在，测试引用必须 `#if NETFRAMEWORK` 包裹。`ExcelUtil.ExcelToDataTable` 读公式单元格走 NPOI 缓存结果，NPOI 不计算公式，新写出的缓存值为 0（旧实现返回 `"=1+2"`），断言别期望 3。
 - ⚠️ **缓存测试默认 TTL 仅 1ms（2026-12-26 实测踩坑）**：`BaseSystemInfo.MemoryCacheMillisecond = 1`（`BaseSystemInfo.Cache.cs:27`）、`BaseSystemInfo.RedisCacheMillisecond = 1`（`BaseSystemInfo.Redis.cs:61`）。`CacheUtil.Set<T>(..., cacheTime = default)` 与 `CacheUtil.Cache<T>(..., cacheTime = default)` 未传 `cacheTime` 时都会套用 `TimeSpan.FromMilliseconds(1)`（`CacheUtil.cs:34/43/67/76`），键几乎立刻过期。写缓存测试**必须显式传较长 TTL**（如 `TimeSpan.FromMinutes(5)`），否则 `Assert.True(CacheUtil.Contains(...))` 会随机失败，而 `Assert.False(CacheUtil.Contains(...))` 会成假阳性（如 `CacheUtilTests.RemoveByRegex_RemovesMatchingKeys` 用默认 TTL 只断言 False，即使正则没删也通过；`Set_Get_Contains_Remove_Memory` 的 `Assert.True(Contains)` 有 1ms 竞态）。验证"误删/不误删"的用例应在删除前后都对保留键断言 `Assert.True(Contains(...))`，并标 `[Collection(CompatibilitySwitchTestCollection.Name)]` 避免共享静态缓存并行干扰。
+- ⚠️ **.NET Core 按名取 ANSI 代码页抛 `ArgumentException`（2026-12-26 第 17 轮实测）**：`Encoding.GetEncoding("gb2312")`/`"GBK"` 在 .NET Core/5+ 未注册 `CodePagesEncodingProvider` 时抛的是 **`ArgumentException`**（`'gb2312' is not a supported encoding name`），**不是** `NotSupportedException`，只 catch 后者会漏。已封装公共 `EncodingUtil.GetEncoding(string)`（在本库 `NewLife/EncodingUtil.cs`，catch `ArgumentException|NotSupportedException` 后在 `NETSTANDARD2_0_OR_GREATER || NET5_0_OR_GREATER` 下注册 provider 重试）；新增代码勿裸调 `Encoding.GetEncoding("gb2312")`。另：`Utils.FormatBytesStr` 等只在 `#if NET462_OR_GREATER` 内编译，net8.0 测试用不了。
 
 ## 三、已知缺陷
 - `Fill`/`DbHelper` catch 内 `LogUtil.WriteException` 走 `FileLogUtil` 异步队列落盘，测试宿主秒退时常来不及写日志文件（看不到失败异常栈）→ 测试私有导入/回滚逻辑直接反射调私有方法拿未吞异常。
