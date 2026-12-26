@@ -10,7 +10,7 @@
 
 ## 包含内容 / What's Inside
 
-- `SQLiteHelper`：`DbHelper` / `IDbHelper` 的 SQLite 实现（基于 `System.Data.SQLite.Core`）。
+- `SQLiteHelper`：`DbHelper` / `IDbHelper` 的 SQLite 实现（net462 基于 `System.Data.SQLite.Core`，其余目标框架基于 `System.Data.SQLite`）。
 - 复用 `DotNet.Util.Db` 的 `DbUtil` 静态 CRUD 助手与连接/事务管理。
 
 ## 安装 / Installation
@@ -26,9 +26,11 @@ net462 · net47 · net48 · net6.0 · net8.0 · net10.0 · netstandard2.0 · net
 ## 依赖 / Dependencies
 
 - `Wangcaisoft.DotNet.Util.Db`
-- [System.Data.SQLite.Core](https://www.nuget.org/packages/System.Data.SQLite.Core) `1.0.119`
-- [Stub.System.Data.SQLite.Core.NetFramework](https://www.nuget.org/packages/Stub.System.Data.SQLite.Core.NetFramework) `1.0.119`（.NET Framework）
-- [System.ValueTuple](https://www.nuget.org/packages/System.ValueTuple) `4.5.0` / `4.6.2`（按框架）
+- [System.Data.SQLite.Core](https://www.nuget.org/packages/System.Data.SQLite.Core) `1.0.119`（仅 net462）
+- [Stub.System.Data.SQLite.Core.NetFramework](https://www.nuget.org/packages/Stub.System.Data.SQLite.Core.NetFramework) `1.0.119`（仅 net462）
+- [System.Data.SQLite](https://www.nuget.org/packages/System.Data.SQLite) `2.0.4`（net47 / net48 / net6.0 / net8.0 / net10.0 / netstandard2.0 / netstandard2.1）
+- [SQLitePCLRaw.lib.e_sqlite3](https://www.nuget.org/packages/SQLitePCLRaw.lib.e_sqlite3) `2.1.13`（同上目标框架，仅提供原生 `e_sqlite3` 引擎）
+- [System.ValueTuple](https://www.nuget.org/packages/System.ValueTuple) `4.6.2`（全部目标框架引用）
 
 ## 快速使用 / Quick Start
 

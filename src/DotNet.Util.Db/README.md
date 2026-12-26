@@ -36,8 +36,8 @@ net462 · net47 · net48 · net6.0 · net8.0 · net10.0 · netstandard2.0 · net
 ## 依赖 / Dependencies
 
 - `Wangcaisoft.DotNet.Util`
-- [System.Data.SqlClient](https://www.nuget.org/packages/System.Data.SqlClient) `4.9.1`
-- [System.ValueTuple](https://www.nuget.org/packages/System.ValueTuple) `4.5.0` / `4.6.2`（按框架）
+- [System.Data.SqlClient](https://www.nuget.org/packages/System.Data.SqlClient) `4.9.1`（net6.0 / net8.0 / net10.0 / netstandard2.0 / netstandard2.1；.NET Framework 使用框架内置）
+- [System.ValueTuple](https://www.nuget.org/packages/System.ValueTuple) `4.6.2`（net462 / net47 / net48 及现代框架引用，框架已内置部分由 NuGet 包裁剪省略）
 
 ## 快速使用 / Quick Start
 
@@ -60,6 +60,12 @@ int affected = DbUtil.ExecuteNonQuery(
 
 > 说明：DbHelperFactory.Create() 不传参数时返回 SqlHelper（SQL Server 实现）。
 > Note: DbHelperFactory.Create() without arguments returns SqlHelper (the SQL Server implementation).
+
+## 分页兼容开关与生命周期注意 / Compatibility Notes
+
+- **分页模式**：默认 `BaseSystemInfo.EnableSqlServerOffsetFetch = false`（全部 SQL Server 版本走 `ROW_NUMBER`）。设为 `true` 后，SQL Server 2012+（主版本 ≥ 11）自动改用 `OFFSET/FETCH`，更低版本或版本探测失败仍回退 `ROW_NUMBER`。
+- **配置键**：支持在 `AppSettings` 或 `UserConfig` XML 中通过同名键 `EnableSqlServerOffsetFetch` 设置，调用 `BaseConfiguration.GetSetting()` 生效（`UserConfig` 模式建议先设 `BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig`）。
+- **`ExecuteReader` 返回值**：`DbHelper.ExecuteReader` 返回包装器 `OwnedDataReader`，方法签名为 `IDataReader`，请按 `IDataReader` / `DbDataReader` 使用（不要强转为 `SqlDataReader`），并在用完后及时关闭/释放 reader。
 
 > 更多 API 详见各类型随包提供的 XML 文档注释（IntelliSense）。
 

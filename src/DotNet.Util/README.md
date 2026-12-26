@@ -29,22 +29,27 @@ net462 · net47 · net48 · net6.0 · net8.0 · net10.0 · netstandard2.0 · net
 
 ## 依赖 / Dependencies
 
-- [NewLife.Core](https://www.nuget.org/packages/NewLife.Core) `11.19.2026.901`
+- [NewLife.Core](https://www.nuget.org/packages/NewLife.Core) `12.1.2026.1201`
 - [Newtonsoft.Json](https://www.nuget.org/packages/Newtonsoft.Json) `13.0.4`
-- （现代框架）Microsoft.AspNetCore.* `2.3.12`、Microsoft.CSharp `4.7.0`、Microsoft.Extensions.*（net6/7 用 `8.0.1`，其余 `10.0.11`）、Microsoft.Windows.Compatibility / System.Drawing.Common（net6/7 用 `8.0.30`，其余 `10.0.11`）、System.Management / System.Text.Encoding.CodePages（net6/7 用 `8.0.0`，其余 `10.0.11`）、System.Runtime.Loader `4.3.0`、System.ComponentModel.Annotations `5.0.0`
+- （net6/net8/net10/netstandard2.0/netstandard2.1 现代框架）Microsoft.AspNetCore.* `2.3.13`、Microsoft.CSharp `4.7.0`、Microsoft.Extensions.*（net6 用 `8.0.1`，其余 `10.0.11`）、Microsoft.Windows.Compatibility / System.Drawing.Common（net6 用 `8.0.30`，其余 `10.0.11`）、System.Management（net6 用 `8.0.0`，其余 `10.0.11`）、System.Text.Encoding.CodePages（net6 用 `8.0.0`，其余 `10.0.14`）、System.Runtime.Loader `4.3.0`、System.ComponentModel.Annotations `5.0.0`（框架已内置的包会被 NuGet 包裁剪省略）
 
 ## 快速使用 / Quick Start
 
 ```csharp
 using DotNet.Util;
 
-// 读取全局配置（appSettings / 注册表等）
-BaseSystemInfo.Settings();
+// 读取全局配置（appSettings / UserConfig XML / 注册表等）
+BaseConfiguration.GetSetting();
 
 // 常用校验与字符串工具
 bool isDate = ValidateUtil.IsDateTime("2026-08-21");
 string trimmed = Utils.ClearLastChar("a,b,c,");   // -> "a,b,c"
 ```
+
+## 常用全局开关 / Compatibility Switches
+
+- `BaseSystemInfo.UseInvariantCultureForConvertToString`（默认 `false`）：设为 `true` 后 `BaseUtil.ConvertToString` 按固定区域性格式（`InvariantCulture`）转换非字符串值；也可通过配置键 `UseInvariantCultureForConvertToString` 在 `AppSettings` 或 `UserConfig` XML 中设置。
+- 配置生效说明：代码显式传连接串打开数据库时，请在启动代码主动调用一次 `BaseConfiguration.GetSetting()`；若开关放在 `UserConfig` XML 中，请先设置 `BaseSystemInfo.ConfigurationFrom = ConfigurationCategory.UserConfig` 再调用 `GetSetting()`。
 
 > 更多 API 详见各类型随包提供的 XML 文档注释（IntelliSense）。
 

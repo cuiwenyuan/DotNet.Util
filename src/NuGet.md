@@ -13,7 +13,7 @@
 
 | 包 | 版本 | 适用 TFM |
 |---|---|---|
-| NewLife.Core | 12.0.2026.1024 | 全部 |
+| NewLife.Core | 12.1.2026.1201 | 全部 |
 | Newtonsoft.Json | 13.0.4 | 全部 |
 | Microsoft.AspNetCore.Http | 2.3.13 | net6.0 / net8.0 / net10.0 / netstandard2.0 / netstandard2.1 |
 | Microsoft.AspNetCore.Session | 2.3.13 | net6.0 / net8.0 / net10.0 / netstandard2.0 / netstandard2.1 |
@@ -90,10 +90,10 @@
 
 | 包 | 版本 | 适用 TFM |
 |---|---|---|
-| System.Data.SqlClient | 4.9.1 | net6.0 / net8.0 / netstandard2.0 / netstandard2.1 |
+| System.Data.SqlClient | 4.9.1 | net6.0 / net8.0 / net10.0 / netstandard2.0 / netstandard2.1 |
 | System.ValueTuple | 4.6.2 | net462 / net47 / net48 / net6.0 / net8.0 / netstandard2.0 / netstandard2.1（不含 net10.0） |
 
-> 注：本项目目标框架虽含 net10.0，但上述两包的引用条件均未覆盖 net10.0（net10.0 下无 ValueTuple/SqlClient 包引用）。
+> 注：`System.ValueTuple` 引用条件未覆盖 net10.0（net10.0 框架已内置），`System.Data.SqlClient` 已单独覆盖 net10.0。
 
 ---
 
@@ -105,9 +105,11 @@
 |---|---|---|
 | Stub.System.Data.SQLite.Core.NetFramework | 1.0.119 | net462 |
 | System.Data.SQLite.Core | 1.0.119 | net462 |
-| Microsoft.Data.Sqlite | 10.0.14 | net47 / net48 / net6.0 / net8.0 / net10.0 / netstandard2.0 / netstandard2.1 |
 | System.Data.SQLite | 2.0.4 | net47 / net48 / net6.0 / net8.0 / net10.0 / netstandard2.0 / netstandard2.1 |
+| SQLitePCLRaw.lib.e_sqlite3 | 2.1.13 | net47 / net48 / net6.0 / net8.0 / net10.0 / netstandard2.0 / netstandard2.1（仅提供原生 `e_sqlite3` 引擎） |
 | System.ValueTuple | 4.6.2 | 全部 |
+
+> 注：`System.Data.SQLite 2.0.4` P/Invoke `e_sqlite3` 但不自带原生二进制，因此搭配纯原生包 `SQLitePCLRaw.lib.e_sqlite3`（Apache-2.0）而非整套 `Microsoft.Data.Sqlite`。
 
 ---
 

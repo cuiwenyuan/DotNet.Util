@@ -52,6 +52,9 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
 - **事务中 `ExecuteReader` 误关连接**：`DbHelper.ExecuteReader` 在事务未结束时改用 `CommandBehavior.Default`（非事务仍为 `CommandBehavior.CloseConnection`），修复关闭 reader 时连带关闭底层连接导致未提交事务被回滚的问题。
 - **Oracle 序列 `schema.` 前缀被 `Cut(30)` 截断**：`GetOracleSequence` / `GetOracleStoreCounter` 的 30 位长度上限改为只截断 `.` 后的序列名本身（`NormalizeOracleSequenceName`），不再因 schema 前缀挤占长度而截坏合法序列名。
 - **`FieldToArray` 数组顺序保持原语义**：保持原 `dt.Select()`（默认视图/主键索引顺序）输出行顺序，不因遍历 `dt.Rows` 物理插入顺序而在有主键/视图排序时改变返回顺序。
+- **`DotNet.Util.Db` nuspec `net10.0` 组补声明 `System.Data.SqlClient`**：csproj 中 `System.Data.SqlClient 4.9.1` 的 ItemGroup 条件补上独立的 `net10.0` 组（不强加 `System.ValueTuple`），消除原先仅靠 `Microsoft.Windows.Compatibility` 传递依赖间接拉入 `SqlClient` 的脆弱性。
+- **`DotNet.Util.Db.SQLite` 精简冗余托管依赖**：在 `net47/net48/net6.0/net8.0/net10.0/netstandard2.0/netstandard2.1` 下用纯原生包 `SQLitePCLRaw.lib.e_sqlite3 2.1.13`（Apache-2.0）替代 `Microsoft.Data.Sqlite 10.0.14`。`System.Data.SQLite 2.0.4` 本身 P/Invoke `e_sqlite3` 且不依赖 `Microsoft.Data.Sqlite` 托管 API，替换后原生引擎版本与 SQLite 运行时行为不变，消费方输出目录不再多出 `Microsoft.Data.Sqlite.dll`、`SQLitePCLRaw.core.dll` 等未使用的托管程序集。
+- **包内 README 与依赖明细文档同步**：修正 `DotNet.Util` 包 README 中不存在的方法示例（改为 `BaseConfiguration.GetSetting()`）及过期的依赖版本号；同步 `DotNet.Util.Db`（ValueTuple/SqlClient TFM 范围、分页开关与 `ExecuteReader` 包装器说明）、`DotNet.Util.Db.SQLite`（依赖矩阵）README 与 `src/NuGet.md`。
 
 ## [1.2.2026.918] - 2026-09-18
 

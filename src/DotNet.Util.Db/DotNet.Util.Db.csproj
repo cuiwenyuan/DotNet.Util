@@ -56,6 +56,11 @@
 		<PackageReference Include="System.ValueTuple" Version="4.6.2" />
 	</ItemGroup>
 
+	<!-- net10.0 直接声明 SqlClient（SqlHelper 直接使用），避免依赖 Microsoft.Windows.Compatibility 传递拉入；不强加 ValueTuple -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+		<PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
+	</ItemGroup>
+
 	<ItemGroup Condition="'$(TargetFramework)'=='net462' or '$(TargetFramework)'=='net47' or '$(TargetFramework)'=='net48'">
 		<PackageReference Include="System.ValueTuple" Version="4.6.2" />
 	</ItemGroup>
