@@ -177,7 +177,7 @@ namespace DotNet.Util
                     string.Format("Cache Key: {0} invalid at {1} with reason {2}",
                         new object[]
                         {
-                            cacheKey, DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat),
+                            cacheKey, DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture),
                             reasonToRemove.ToString()
                         }));
                 LogUtil.WriteLog(sb.Return(), "Cache", null, "Cache");
@@ -310,7 +310,7 @@ namespace DotNet.Util
             string.Format("Cache Key: {0} invalid at {1} with reason {2}",
                 new object[]
                 {
-                    cacheKey, DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat), reason.ToString()
+                    cacheKey, DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture), reason.ToString()
                 }));
             LogUtil.WriteLog(sb.Return(), "Cache", null, "Cache");
         }

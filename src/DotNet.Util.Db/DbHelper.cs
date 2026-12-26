@@ -419,7 +419,7 @@ namespace DotNet.Util
 #if DEBUG
             if (_dbConnection != null)
             {
-                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + " :DbConnection Close: " + _dbConnection.Database + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
+                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture) + " :DbConnection Close: " + _dbConnection.Database + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
             }
 #endif
             //Troy Cui 2018.01.02启用，解决应用程序池的问题
@@ -436,7 +436,7 @@ namespace DotNet.Util
             if (DbCommand != null && !ReferenceEquals(DbCommand, _readerOwnedCommand))
             {
 #if DEBUG
-                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + " :DbCommand Dispose: " + DbCommand + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
+                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture) + " :DbCommand Dispose: " + DbCommand + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
 #endif
                 DbCommand.Dispose();
                 DbCommand = null;
@@ -444,7 +444,7 @@ namespace DotNet.Util
             if (DbDataAdapter != null)
             {
 #if DEBUG
-                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + " :DbDataAdapter Dispose: " + DbDataAdapter + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
+                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture) + " :DbDataAdapter Dispose: " + DbDataAdapter + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
 #endif
                 DbDataAdapter.Dispose();
                 DbDataAdapter = null;
@@ -452,7 +452,7 @@ namespace DotNet.Util
             if (_dbTransaction != null && !InTransaction)
             {
 #if DEBUG
-                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + " :_dbTransaction Dispose: " + _dbTransaction + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
+                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture) + " :_dbTransaction Dispose: " + _dbTransaction + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
 #endif
                 _dbTransaction.Dispose();
                 _dbTransaction = null;
@@ -461,7 +461,7 @@ namespace DotNet.Util
             if (_dbConnection != null && !InTransaction)
             {
 #if DEBUG
-                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + " :_dbConnection Dispose: " + _dbConnection.Database + " State " + _dbConnection.State + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
+                Trace.WriteLine(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture) + " :_dbConnection Dispose: " + _dbConnection.Database + " State " + _dbConnection.State + " ,ThreadId: " + Thread.CurrentThread.ManagedThreadId);
 #endif
                 if (_dbConnection.State != ConnectionState.Closed)
                 {

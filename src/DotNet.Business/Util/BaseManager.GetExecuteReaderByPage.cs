@@ -85,7 +85,7 @@ namespace DotNet.Business
             {
                 tableName = CurrentTableName;
             }
-            if (tableName.ToUpper().IndexOf("SELECT", StringComparison.Ordinal) >= 0 || DbHelper.CurrentDbType == CurrentDbType.MySql || DbHelper.CurrentDbType == CurrentDbType.Oracle)
+            if (DbUtil.IsSelectStatement(tableName) || DbHelper.CurrentDbType == CurrentDbType.MySql || DbHelper.CurrentDbType == CurrentDbType.Oracle)
             {
                 // 统计总条数
                 if (tableName.IsNullOrEmpty())
@@ -98,7 +98,7 @@ namespace DotNet.Business
                     sb.Append(" WHERE " + condition);
                 }
                 var commandText = tableName;
-                if (tableName.ToUpper().IndexOf("SELECT", StringComparison.Ordinal) >= 0)
+                if (DbUtil.IsSelectStatement(tableName))
                 {
                     commandText = "(" + tableName + ") T ";
                     // commandText = "(" + tableName + ") AS T ";

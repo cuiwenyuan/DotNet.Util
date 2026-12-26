@@ -58,7 +58,8 @@ namespace DotNet.Util
                         try
                         {
                             var sb = PoolUtil.StringBuilder.Get();
-                            sb.Append(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat));
+                            // 修复 R16：日志时间固定 InvariantCulture，避免 th-TH 等区域性输出佛历年份
+                            sb.Append(DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture));
                             sb.Append(" ");
                             sb.Append(Thread.CurrentThread.ManagedThreadId);
                             sb.Append(" ");
@@ -93,7 +94,7 @@ namespace DotNet.Util
             var entry = GetLogPathEntry(customDirectory, fileName, extension);
             var sb = PoolUtil.StringBuilder.Get();
             sb.Append(logContent);
-            sb.Append(" [Queue Time is " + DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat) + "]");
+            sb.Append(" [Queue Time is " + DateTime.Now.ToString(BaseSystemInfo.DateTimeLongFormat, System.Globalization.CultureInfo.InvariantCulture) + "]");
             //如果不给Log目录写入权限，日志队列积压将会导致内存暴增
             // ConcurrentQueue.Count性能特别差，所以暂时去掉了这里的判断
             //if (LogQueue.Count > 1024)

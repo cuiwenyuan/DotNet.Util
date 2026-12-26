@@ -113,7 +113,8 @@ public partial class BasePage : System.Web.UI.Page
         // 这个是在调试环境里的优化功能
         if (!url.IsNullOrEmpty())
         {
-            url = url.ToLower();
+            // 修复 R16：tr-TR 下 ToLower() 会把 "IsLogin.aspx" 变成 "ıslogin.aspx"，固定 InvariantCulture
+            url = url.ToLowerInvariant();
             if (!(url == "leftmenu.aspx"
                 || url == "leftsubmenu.aspx"
                 || url == "main.aspx"

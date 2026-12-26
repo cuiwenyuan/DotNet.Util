@@ -39,7 +39,8 @@ namespace DotNet.Util
             if (!dr.IsNull(name))
             {
                 var dateTime = dr[name].ToDateTime();
-                result = dateTime.ToString(BaseSystemInfo.DateFormat);
+                // 修复 R16：th-TH 等非公历区域性下不传 CultureInfo 会输出佛历年份
+                result = dateTime.ToString(BaseSystemInfo.DateFormat, System.Globalization.CultureInfo.InvariantCulture);
             }
             return result;
         }

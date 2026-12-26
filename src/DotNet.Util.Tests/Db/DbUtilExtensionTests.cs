@@ -573,6 +573,37 @@ namespace DotNet.Util.Tests.Db
             Assert.Contains("ROW_NUMBER() OVER(ORDER BY Id ASC)", stub.LastSql);
         }
 
+        [Fact]
+        public void GetDataTableByPage_MySql_TableNameContainsSelect_NotWrapped()
+        {
+            // 修复 R16：表名 UserSelectList 含 SELECT 子串，原实现误判为子查询包成 (UserSelectList)
+            var stub = new StubDbHelper(CurrentDbType.MySql);
+            stub.GetDataTableByPage(100, 1, 10, "UserSelectList", "", null, "Id", "ASC");
+
+            Assert.Equal("SELECT * FROM UserSelectList ORDER BY Id ASC LIMIT 0,10", stub.LastSql);
+        }
+
+        [Fact]
+        public void GetDataTableByPage_SqlServer_QueryEndingWithAlias_IsWrapped()
+        {
+            // 修复 R16：原实现 EndsWith(")T") 时漏包，拼出 "* FROM SELECT ..." 非法 SQL
+            var stub = new StubDbHelper();
+            stub.GetDataTableByPage(100, 2, 10, "SELECT * FROM (SELECT Id FROM UserInfo) T", "", null, "Id", "ASC");
+
+            Assert.Contains("FROM (SELECT * FROM (SELECT Id FROM UserInfo) T) T", stub.LastSql);
+            Assert.Contains("ROW_NUMBER() OVER(ORDER BY Id ASC)", stub.LastSql);
+        }
+
+        [Fact]
+        public void ExecuteReaderByPage_PostgreSql_TableNameContainsSelect_NotWrapped()
+        {
+            // 修复 R16：表名 SelectLog 含 SELECT 子串，原实现误判为子查询
+            var stub = new StubDbHelper(CurrentDbType.PostgreSql);
+            stub.ExecuteReaderByPage(100, 1, 10, "SelectLog", null, "Id", "ASC");
+
+            Assert.Equal("SELECT * FROM SelectLog ORDER BY Id ASC LIMIT 10 OFFSET 0", stub.LastSql);
+        }
+
         #endregion
 
         #region ExecuteReader (表名重载)

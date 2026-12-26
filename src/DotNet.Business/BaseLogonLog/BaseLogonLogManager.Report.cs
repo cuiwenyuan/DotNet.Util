@@ -43,16 +43,17 @@ namespace DotNet.Business
             sb.Append(" ,(SELECT COUNT(*) FROM " + CurrentTableName + " A WHERE A." + BaseLogonLogEntity.FieldCreateTime + " = B." + BaseCalendarEntity.FieldTransactionDate + " AND A." + BaseLogonLogEntity.FieldEnabled + " = 1 AND A." + BaseLogonLogEntity.FieldDeleted + " = 0 AND A." + BaseLogonLogEntity.FieldResult + " = 1) AS SuccessCount");
             sb.Append(" ,(SELECT COUNT(*) FROM " + CurrentTableName + " A WHERE A." + BaseLogonLogEntity.FieldCreateTime + " = B." + BaseCalendarEntity.FieldTransactionDate + " AND A." + BaseLogonLogEntity.FieldEnabled + " = 1 AND A." + BaseLogonLogEntity.FieldDeleted + " = 0 AND A." + BaseLogonLogEntity.FieldResult + " = 0) AS FailCount");
             sb.Append(" FROM " + BaseCalendarEntity.CurrentTableName + " B ");
-            sb.Append(" WHERE B." + BaseCalendarEntity.FieldTransactionDate + " <= '" + DateTime.Now.ToString(BaseSystemInfo.DateFormat) + "' AND B." + BaseCalendarEntity.FieldTransactionDate + " >= '" + datetime.ToString(BaseSystemInfo.DateFormat) + "'");
+            // 修复 R16：日期拼接 SQL 必须固定 InvariantCulture，th-TH 下否则输出佛历年份
+            sb.Append(" WHERE B." + BaseCalendarEntity.FieldTransactionDate + " <= '" + DateTime.Now.ToString(BaseSystemInfo.DateFormat, System.Globalization.CultureInfo.InvariantCulture) + "' AND B." + BaseCalendarEntity.FieldTransactionDate + " >= '" + datetime.ToString(BaseSystemInfo.DateFormat, System.Globalization.CultureInfo.InvariantCulture) + "'");
             if (ValidateUtil.IsDateTime(startDate))
             {
                 // 修复：将校验通过的日期重新解析为规范格式，杜绝注入（仅保留安全日期字面量）
-                var safeStart = startDate.ToDateTime().ToString(BaseSystemInfo.DateFormat);
+                var safeStart = startDate.ToDateTime().ToString(BaseSystemInfo.DateFormat, System.Globalization.CultureInfo.InvariantCulture);
                 sb.Append(" AND B." + BaseCalendarEntity.FieldTransactionDate + " >= '" + safeStart + "'");
             }
             if (ValidateUtil.IsDateTime(endDate))
             {
-                var safeEnd = endDate.ToDateTime().ToString(BaseSystemInfo.DateFormat);
+                var safeEnd = endDate.ToDateTime().ToString(BaseSystemInfo.DateFormat, System.Globalization.CultureInfo.InvariantCulture);
                 sb.Append(" AND B." + BaseCalendarEntity.FieldTransactionDate + " <= '" + safeEnd + "'");
             }
             sb.Append(" ORDER BY B." + BaseCalendarEntity.FieldTransactionDate + " ASC");

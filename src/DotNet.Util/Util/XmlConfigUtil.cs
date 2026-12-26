@@ -55,9 +55,12 @@ namespace DotNet.Util
         /// <param name="xmlPath">XML路径，默认为XmlConfig\Config.config</param>
         public XmlConfigUtil(string xmlPath = "XmlConfig\\Config.config")
         {
+            // 修复 R16：默认路径用反斜杠，在 Linux/macOS 下会变成名为 "XmlConfig\Config.config" 的单个文件；统一为当前平台分隔符
+            xmlPath = xmlPath.Replace('\\', Path.DirectorySeparatorChar);
+
             // 增强路径安全验证，防止路径遍历攻击
             var fileName = Path.GetFileName(xmlPath);
-            if (!xmlPath.EndsWith(fileName) || ContainsInvalidPathChars(xmlPath))
+            if (string.IsNullOrEmpty(fileName) || !xmlPath.EndsWith(fileName) || ContainsInvalidPathChars(xmlPath))
             {
                 throw new ArgumentException("Invalid path: path traversal or invalid characters detected", nameof(xmlPath));
             }
@@ -67,7 +70,9 @@ namespace DotNet.Util
             // 验证最终路径是否仍然安全
             var fullPath = Path.GetFullPath(_fullName);
             var baseDir = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
-            if (!fullPath.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase))
+            // 修复 R16：前缀匹配补目录分隔符，避免 C:\app 误放行 C:\app2\xxx
+            var baseDirPrefix = baseDir.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal) ? baseDir : baseDir + Path.DirectorySeparatorChar;
+            if (!fullPath.StartsWith(baseDirPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 throw new ArgumentException("Invalid path: outside of application directory", nameof(xmlPath));
             }
@@ -232,7 +237,10 @@ namespace DotNet.Util
             }
             finally
             {
-                if (_lock.IsReadLockHeld)
+                // 修复 R16：GetValue 存在读锁升级写锁的路径，异常发生在写锁阶段时原 finally 不会释放写锁 → 后续访问全部死锁
+                if (_lock.IsWriteLockHeld)
+                    _lock.ExitWriteLock();
+                else if (_lock.IsReadLockHeld)
                     _lock.ExitReadLock();
             }
         }

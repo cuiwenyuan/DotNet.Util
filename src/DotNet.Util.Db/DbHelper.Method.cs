@@ -1070,7 +1070,7 @@ namespace DotNet.Util
                     // 按长度降序，保证长名优先命中（@id2 先于 @id），与原实现的倒序意图一致
                     names.Sort((x, y) => y.Length.CompareTo(x.Length));
                     var pattern = string.Join("|", names.Select(System.Text.RegularExpressions.Regex.Escape));
-                    commandText = System.Text.RegularExpressions.Regex.Replace(commandText, pattern, m => replacements[m.Value]);
+                    commandText = System.Text.RegularExpressions.Regex.Replace(commandText, pattern, m => replacements[m.Value], System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
                 }
             }
             return $"[{commandType}] {commandText}{sb.Return()}";

@@ -57,7 +57,7 @@ namespace DotNet.Util
             {
                 case CurrentDbType.SqlServer:
                     //Troy Cui 20160521 针对MSSQL自动构造T别名表，如果手动构造过T，就不用了。
-                    if (sql.ToUpper().Trim().StartsWith("SELECT") && !sql.ToUpper().Trim().EndsWith(")T"))
+                    if (IsSelectStatement(sql))
                     {
                         sql = "(" + sql + ") T ";
                     }
@@ -89,7 +89,7 @@ namespace DotNet.Util
 
                     break;
                 case CurrentDbType.Access:
-                    if (sql.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (IsSelectStatement(sql))
                     {
                         sql = " (" + sql + ") ";
                     }
@@ -100,7 +100,7 @@ namespace DotNet.Util
                 case CurrentDbType.Oracle:
                     //commandText = string.Format(@"SELECT T.*, ROWNUM RN FROM ({0} AND ROWNUM <= {1} ORDER BY {2}) T WHERE ROWNUM > {3}", sql, sqlEnd, sortExpression, sqlStart);
                     //Troy Cui 2017.12.14 Oracle分页
-                    if (sql.ToUpper().Trim().StartsWith("SELECT") && !sql.ToUpper().Trim().EndsWith(")T"))
+                    if (IsSelectStatement(sql))
                     {
                         //将条件放在内部，解决筛选不到的bug
                         if (!condition.IsNullOrEmpty())
@@ -131,14 +131,14 @@ namespace DotNet.Util
                     break;
                 case CurrentDbType.MySql:
                 case CurrentDbType.SQLite:
-                    if (sql.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (IsSelectStatement(sql))
                     {
                         sql = " (" + sql + ") ";
                     }
                     commandText = string.Format("SELECT * FROM {0} ORDER BY {1} {2} LIMIT {3},{4}", sql, sortExpression, sortDirection, sqlStart, pageSize);
                     break;
                 case CurrentDbType.PostgreSql:
-                    if (sql.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (IsSelectStatement(sql))
                     {
                         sql = " (" + sql + ") ";
                     }

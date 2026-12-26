@@ -66,7 +66,7 @@ namespace DotNet.Business
             {
                 tableName = CurrentTableName;
             }
-            if (tableName.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0 || DbHelper.CurrentDbType == CurrentDbType.MySql || DbHelper.CurrentDbType == CurrentDbType.Oracle)
+            if (DbUtil.IsSelectStatement(tableName) || DbHelper.CurrentDbType == CurrentDbType.MySql || DbHelper.CurrentDbType == CurrentDbType.Oracle)
             {
                 // 统计总条数
                 var commandText = string.Empty;
@@ -80,7 +80,7 @@ namespace DotNet.Business
                     sb.Append(" WHERE " + condition);
                 }
                 commandText = tableName;
-                if (tableName.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (DbUtil.IsSelectStatement(tableName))
                 {
                     commandText = "(" + tableName + ") T ";
                     // commandText = "(" + tableName + ") AS T ";
@@ -126,7 +126,7 @@ namespace DotNet.Business
             {
                 tableName = CurrentTableName;
             }
-            if (tableName.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0 || dbHelper.CurrentDbType == CurrentDbType.MySql || dbHelper.CurrentDbType == CurrentDbType.Oracle)
+            if (DbUtil.IsSelectStatement(tableName) || dbHelper.CurrentDbType == CurrentDbType.MySql || dbHelper.CurrentDbType == CurrentDbType.Oracle)
             {
                 // 统计总条数
                 var commandText = string.Empty;
@@ -140,7 +140,7 @@ namespace DotNet.Business
                     sb.Append(" WHERE " + condition);
                 }
                 commandText = tableName;
-                if (tableName.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (DbUtil.IsSelectStatement(tableName))
                 {
                     commandText = "(" + tableName + ") T ";
                     // commandText = "(" + tableName + ") AS T ";

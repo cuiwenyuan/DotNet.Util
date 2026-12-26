@@ -820,13 +820,14 @@ namespace DotNet.Util
                 for (var i = 0; i < vinArr.Length; i++)
                 {
                     //VIN码从从第一位开始，码数字的对应值×该位的加权值，计算全部17位的乘积值相加
-                    if (vinMapValue.ContainsKey(vinArr[i].ToUpper()))
-                        amount += vinMapValue[vinArr[i].ToUpper()] * vinMapWeighting[i + 1];
+                    // 修复 R16：ToUpper 改 ToUpperInvariant，避免 tr-TR 区域性差异
+                    if (vinMapValue.ContainsKey(vinArr[i].ToUpperInvariant()))
+                        amount += vinMapValue[vinArr[i].ToUpperInvariant()] * vinMapWeighting[i + 1];
                 }
                 //乘积值相加除以11、若余数为10，即为字母Ｘ
                 if (amount % 11 == 10)
                 {
-                    if (vinArr[8].ToUpper() == "X")
+                    if (vinArr[8].ToUpperInvariant() == "X")
                     {
                         result = true;
                     }
@@ -835,9 +836,9 @@ namespace DotNet.Util
                 else
                 {
                     //VIN码从从第一位开始，码数字的对应值×该位的加权值，计算全部17位的乘积值相加除以11，所得的余数，即为第九位校验值
-                    if (vinMapValue.ContainsKey(vinArr[8].ToUpper()))
+                    if (vinMapValue.ContainsKey(vinArr[8].ToUpperInvariant()))
                     {
-                        if (amount % 11 == vinMapValue[vinArr[8].ToUpper()])
+                        if (amount % 11 == vinMapValue[vinArr[8].ToUpperInvariant()])
                         {
                             result = true;
                         }

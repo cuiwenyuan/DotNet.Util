@@ -37,7 +37,7 @@ namespace DotNet.Util
         #region P-4 静态只读正则（避免方法内 new Regex 每次调用重新解析模式并构建自动机）
         // 模式串与原实现逐字一致，匹配语义不变。
         private static readonly Regex Ipv4Regex =
-            new(@"((?:(?:25[0-5]|2[0-4]\d|((1\d{2})|([1-9]?\d)))\.){3}(?:25[0-5]|2[0-4]\d|((1\d{2})|([1-9]?\d))))");
+            new(@"((?:(?:25[0-5]|2[0-4]\d|((1\d{2})|([1-9]?\d)))\.){3}(?:25[0-5]|2[0-4]\d|((1\d{2})|([1-9]?\d))))", RegexOptions.None, TimeSpan.FromSeconds(1));
         #endregion
 
         //readonly string ipBinaryFilePath = HttpRuntime.AppDomainAppPath + "\\DataSource\\17monipdb.dat";

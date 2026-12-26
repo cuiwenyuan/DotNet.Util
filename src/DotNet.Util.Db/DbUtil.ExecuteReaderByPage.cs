@@ -145,7 +145,7 @@ namespace DotNet.Util
                     commandText = "SELECT * FROM ( " + "SELECT ROW_NUMBER() OVER (ORDER BY " + sortExpression + ") AS ROWNUM, " + rowNumberSql + "  ) A " + " WHERE ROWNUM > " + sqlStart + " AND ROWNUM <= " + sqlEnd;
                     break;
                 case CurrentDbType.Access:
-                    if (sql.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (IsSelectStatement(sql))
                     {
                         sql = " (" + sql + ") ";
                     }
@@ -157,14 +157,14 @@ namespace DotNet.Util
                     break;
                 case CurrentDbType.MySql:
                 case CurrentDbType.SQLite:
-                    if (sql.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (IsSelectStatement(sql))
                     {
                         sql = " (" + sql + ") ";
                     }
                     commandText = string.Format("SELECT * FROM {0} ORDER BY {1} {2} LIMIT {3},{4}", sql, sortExpression, sortDirection, sqlStart, pageSize);
                     break;
                 case CurrentDbType.PostgreSql:
-                    if (sql.IndexOf("SELECT", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (IsSelectStatement(sql))
                     {
                         sql = " (" + sql + ") ";
                     }

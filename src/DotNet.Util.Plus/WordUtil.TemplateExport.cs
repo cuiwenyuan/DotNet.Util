@@ -84,7 +84,8 @@ namespace DotNet.Util
             try
             {
                 var dir = Path.GetDirectoryName(filePath);
-                if (!Directory.Exists(dir))
+                // 修复 R16：相对路径（如 "test.docx"）时 dir 为 null/空，Directory.CreateDirectory 抛 ArgumentNullException
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
                     Directory.CreateDirectory(dir);
                 }
@@ -98,7 +99,8 @@ namespace DotNet.Util
             }
             finally
             {
-                fs.Close();
+                // 修复 R16：new FileStream 失败时 fs 为 null，原 fs.Close() 抛 NullReferenceException 掩盖真实异常
+                fs?.Close();
             }
         }
 

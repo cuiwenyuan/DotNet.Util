@@ -48,7 +48,7 @@ namespace DotNet.Business
                         // 使用线程发送邮件
                         var subject = "超级管理员 " + userInfo.CompanyName + " - " + userInfo.UserName + " 登录" + BaseSystemInfo.SoftFullName + " 系统提醒";
                         var body = userInfo.UserName + Environment.NewLine + ":<br/>"
-                            + DateTime.Now.ToString(BaseSystemInfo.DateTimeFormat) + "登录了" + BaseSystemInfo.SoftFullName + "；<br/>" + Environment.NewLine
+                            + DateTime.Now.ToString(BaseSystemInfo.DateTimeFormat, System.Globalization.CultureInfo.InvariantCulture) + "登录了" + BaseSystemInfo.SoftFullName + "；<br/>" + Environment.NewLine
                             + "编号：" + userInfo.Code + "；<br/> " + Environment.NewLine
                             + "登录系统：" + systemCode + "；<br/> " + Environment.NewLine
                             + "登录IP：" + userInfo.IpAddress + "；<br/> " + Environment.NewLine

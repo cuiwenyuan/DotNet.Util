@@ -155,9 +155,12 @@ namespace DotNet.Util
             var bitmap = new Bitmap(srcBmp.Width, srcBmp.Height);
 
             // 将位图背景填充为白色
-            var graphics = Graphics.FromImage(bitmap);
-            graphics.FillRectangle(new SolidBrush(Color.White), 0, 0, bitmap.Width, bitmap.Height);
-            graphics.Dispose();
+            // 修复 R16：Graphics/SolidBrush 用 using 释放
+            using (var graphics = Graphics.FromImage(bitmap))
+            using (var whiteBrush = new SolidBrush(Color.White))
+            {
+                graphics.FillRectangle(whiteBrush, 0, 0, bitmap.Width, bitmap.Height);
+            }
 
             var dBaseAxisLen = bXDir ? (double)bitmap.Height : (double)bitmap.Width;
 
@@ -228,69 +231,75 @@ namespace DotNet.Util
 
             var bitmap = new Bitmap(imageWidth, imageHeight);
 
-            var graphics = Graphics.FromImage(bitmap);
-
-            graphics.Clear(BackgroundColor);
-
-            // 给背景添加随机生成的燥点
-            if (Chaos)
+            using (var graphics = Graphics.FromImage(bitmap))
             {
+                graphics.Clear(BackgroundColor);
 
-                var pen = new Pen(ChaosColor, 0);
-                var c = Length * 10;
-
-                for (var i = 0; i < c; i++)
+                // 给背景添加随机生成的燥点
+                if (Chaos)
                 {
-                    var x = GetRandomInt(0, bitmap.Width);
-                    var y = GetRandomInt(0, bitmap.Height);
+                    // 修复 R16：Pen 未释放
+                    using (var pen = new Pen(ChaosColor, 0))
+                    {
+                        var c = Length * 10;
 
-                    graphics.DrawRectangle(pen, x, y, 1, 1);
+                        for (var i = 0; i < c; i++)
+                        {
+                            var x = GetRandomInt(0, bitmap.Width);
+                            var y = GetRandomInt(0, bitmap.Height);
+
+                            graphics.DrawRectangle(pen, x, y, 1, 1);
+                        }
+                    }
+                }
+
+                int left = 0, top = 0, top1 = 1, top2 = 1;
+
+                var n1 = imageHeight - FontSize - Padding * 2;
+                var n2 = n1 / 4;
+                top1 = n2;
+                top2 = n2 * 2;
+
+                int cindex, findex;
+
+                // 随机字体和颜色的验证码字符
+                for (var i = 0; i < code.Length; i++)
+                {
+                    cindex = GetRandomInt(0, Colors.Length);
+                    findex = GetRandomInt(0, Fonts.Length);
+
+                    // 修复 R16：Font/Brush 每字符创建且未释放，高频出验证码会泄漏 GDI 对象
+                    using (var font = new Font(Fonts[findex], fSize, FontStyle.Bold))
+                    using (var brush = new SolidBrush(Colors[cindex]))
+                    {
+                        if (i % 2 == 1)
+                        {
+                            top = top2;
+                        }
+                        else
+                        {
+                            top = top1;
+                        }
+
+                        left = i * fWidth;
+
+                        graphics.DrawString(code.Substring(i, 1), font, brush, left, top);
+                    }
+                }
+
+                // 画一个边框 边框颜色为Color.Gainsboro
+                using (var borderPen = new Pen(Color.Gainsboro, 0))
+                {
+                    graphics.DrawRectangle(borderPen, 0, 0, bitmap.Width - 1, bitmap.Height - 1);
                 }
             }
-
-            int left = 0, top = 0, top1 = 1, top2 = 1;
-
-            var n1 = imageHeight - FontSize - Padding * 2;
-            var n2 = n1 / 4;
-            top1 = n2;
-            top2 = n2 * 2;
-
-            Font font;
-            Brush brush;
-
-            int cindex, findex;
-
-            // 随机字体和颜色的验证码字符
-            for (var i = 0; i < code.Length; i++)
-            {
-                cindex = GetRandomInt(0, Colors.Length);
-                findex = GetRandomInt(0, Fonts.Length);
-
-                font = new Font(Fonts[findex], fSize, FontStyle.Bold);
-                brush = new SolidBrush(Colors[cindex]);
-
-                if (i % 2 == 1)
-                {
-                    top = top2;
-                }
-                else
-                {
-                    top = top1;
-                }
-
-                left = i * fWidth;
-
-                graphics.DrawString(code.Substring(i, 1), font, brush, left, top);
-            }
-
-            // 画一个边框 边框颜色为Color.Gainsboro
-            graphics.DrawRectangle(new Pen(Color.Gainsboro, 0), 0, 0, bitmap.Width - 1, bitmap.Height - 1);
-            graphics.Dispose();
 
             // 产生波形
-            bitmap = TwistImage(bitmap, true, multValue, 4);
+            // 修复 R16：TwistImage 返回新 Bitmap，原中间 Bitmap 未释放导致句柄泄漏
+            var twisted = TwistImage(bitmap, true, multValue, 4);
+            bitmap.Dispose();
 
-            return bitmap;
+            return twisted;
         }
         #endregion
 

@@ -407,15 +407,16 @@ namespace DotNet.Util
                 var fl = fi.Length;
                 if (fl > 1024 * 1024 * 1024)
                 {
-                    return Convert.ToString(Math.Round((fl + 0.00) / (1024 * 1024 * 1024), 2)) + " GB";
+                    // 修复 R16：数值转字符串原实现跟随当前区域性，de-DE 下输出 "1,5 GB"
+                    return Math.Round((fl + 0.00) / (1024 * 1024 * 1024), 2).ToString(CultureInfo.InvariantCulture) + " GB";
                 }
                 else if (fl > 1024 * 1024)
                 {
-                    return Convert.ToString(Math.Round((fl + 0.00) / (1024 * 1024), 2)) + " MB";
+                    return Math.Round((fl + 0.00) / (1024 * 1024), 2).ToString(CultureInfo.InvariantCulture) + " MB";
                 }
                 else
                 {
-                    return Convert.ToString(Math.Round((fl + 0.00) / 1024, 2)) + " KB";
+                    return Math.Round((fl + 0.00) / 1024, 2).ToString(CultureInfo.InvariantCulture) + " KB";
                 }
             }
             else

@@ -25,13 +25,16 @@ namespace DotNet.Util
             _srcFileName = Utils.GetMapPath(fileName);
             try
             {
+                // 修复 R16：重复 SetImage 未释放旧图，旧文件句柄会一直被占用
+                _srcImage?.Dispose();
                 _srcImage = Image.FromFile(_srcFileName);
+                return true;
             }
             catch
             {
+                _srcImage = null;
                 return false;
             }
-            return true;
 
         }
 
@@ -94,8 +97,15 @@ namespace DotNet.Util
                 var callb = new Image.GetThumbnailImageAbort(ThumbnailCallback);
                 img = _srcImage.GetThumbnailImage(width, height, callb, IntPtr.Zero);
                 _srcImage.Dispose();
+                _srcImage = null;
                 img.Save(_srcFileName, imgformat);
                 img.Dispose();
+            }
+            else
+            {
+                // 修复 R16：无需缩放时原实现不释放源图，导致文件一直被锁定到 GC
+                _srcImage?.Dispose();
+                _srcImage = null;
             }
         }
 
@@ -292,8 +302,16 @@ namespace DotNet.Util
             {
                 return;
             }
-            var original = Image.FromStream(stream);
-            stream.Close();
+            // 修复 R16：Image.FromStream 抛异常时原实现不会关闭响应流
+            Image original = null;
+            try
+            {
+                original = Image.FromStream(stream);
+            }
+            finally
+            {
+                stream.Close();
+            }
             MakeSquareImage(original, newFileName, newSize);
         }
 
@@ -507,7 +525,8 @@ namespace DotNet.Util
         public static bool MakeThumbnailImage(string fileName, string newFileName, int maxWidth, int maxHeight, int cropWidth, int cropHeight, int x, int y)
         {
             var imageBytes = File.ReadAllBytes(fileName);
-            var originalImage = Image.FromStream(new MemoryStream(imageBytes));
+            using var imageStream = new MemoryStream(imageBytes);
+            var originalImage = Image.FromStream(imageStream);
             var b = new Bitmap(cropWidth, cropHeight);
             try
             {
@@ -555,8 +574,16 @@ namespace DotNet.Util
             var stream = GetRemoteImage(url);
             if (stream == null)
                 return;
-            var original = Image.FromStream(stream);
-            stream.Close();
+            // 修复 R16：Image.FromStream 抛异常时原实现不会关闭响应流
+            Image original = null;
+            try
+            {
+                original = Image.FromStream(stream);
+            }
+            finally
+            {
+                stream.Close();
+            }
             MakeThumbnailImage(original, newFileName, maxWidth, maxHeight);
         }
 

@@ -23,7 +23,7 @@ namespace DotNet.Util
             + @"|\xF0[\x90-\xBF][\x80-\xBF]{2}"     // 1~3
             + @"|[\xF1-\xF3][\x80-\xBF]{3}"         // 4~15
             + @"|\xF4[\x80-\x8F][\x80-\xBF]{2}"     // 16
-            + @")*\z");
+            + @")*\z", RegexOptions.None, TimeSpan.FromSeconds(5));
         #endregion
 
         #region 编码检测

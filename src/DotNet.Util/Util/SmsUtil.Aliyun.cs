@@ -203,7 +203,8 @@ namespace DotNet.Util
                 }
                 else
                 {
-                    sb.Append(k.ToUpper());
+                    // 修复 R16：ToUpper 受 tr-TR 区域性影响（i→İ），签名/URL 编码结果错误
+                    sb.Append(k.ToUpperInvariant());
                 }
             }
             return sb.Return().Replace("+", "%20").Replace("*", "%2A").Replace("%7E", "~");
@@ -223,12 +224,15 @@ namespace DotNet.Util
         {
             try
             {
-                var hmacsha1 = new HMACSHA1(Encoding.UTF8.GetBytes(accessSecret));
-                var dataBuffer = Encoding.UTF8.GetBytes(stringToSign);
-                var hashBytes = hmacsha1.ComputeHash(dataBuffer);
-                var stringbyte = BitConverter.ToString(hashBytes, 0).Replace("-", string.Empty).ToLower();
-                var bytes = StrToToHexByte(stringbyte);
-                return Convert.ToBase64String(bytes);
+                // 修复 R16：HMACSHA1 未释放；十六进制转小写固定 InvariantCulture
+                using (var hmacsha1 = new HMACSHA1(Encoding.UTF8.GetBytes(accessSecret)))
+                {
+                    var dataBuffer = Encoding.UTF8.GetBytes(stringToSign);
+                    var hashBytes = hmacsha1.ComputeHash(dataBuffer);
+                    var stringbyte = BitConverter.ToString(hashBytes, 0).Replace("-", string.Empty).ToLowerInvariant();
+                    var bytes = StrToToHexByte(stringbyte);
+                    return Convert.ToBase64String(bytes);
+                }
             }
             catch (Exception ex)
             {

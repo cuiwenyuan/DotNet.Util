@@ -792,7 +792,7 @@ namespace DotNet.Util
         }
         #endregion
 
-        static readonly Regex RegSeq = new(@"\b(\w+)\.NEXTVAL\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        static readonly Regex RegSeq = new(@"\b(\w+)\.NEXTVAL\b", RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
         #region public string PrepareCommand() 准备生成sql语句
 

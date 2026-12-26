@@ -454,7 +454,9 @@ namespace DotNet.Business
             httpCookie.Values["Code"] = userInfo.Code;
             httpCookie.Values["UserName"] = HttpUtility.UrlEncode(userInfo.UserName);
             httpCookie.Values["RealName"] = HttpUtility.UrlEncode(userInfo.RealName);
-            if (HttpContext.Current.Response.Charset.ToLower().Equals("gb2312"))
+            var responseCharset = HttpContext.Current.Response.Charset;
+            // 修复 R16：Charset 可能为 null，且 ToLower() 受区域性影响
+            if (!string.IsNullOrEmpty(responseCharset) && responseCharset.Equals("gb2312", StringComparison.OrdinalIgnoreCase))
             {
                 var encoding = Encoding.GetEncoding("gb2312");
                 httpCookie.Values["RealName"] = HttpUtility.UrlEncode(userInfo.RealName, encoding);

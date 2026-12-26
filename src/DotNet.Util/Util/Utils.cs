@@ -605,7 +605,12 @@ namespace DotNet.Util
         /// </summary>
         public static string CleanInput(string strIn)
         {
-            return Regex.Replace(strIn.Trim(), @"[^\w\.@-]", "");
+            // 修复 R16：null 直接返回而非 NRE，正则补 1 秒超时
+            if (strIn == null)
+            {
+                return string.Empty;
+            }
+            return Regex.Replace(strIn.Trim(), @"[^\w\.@-]", "", RegexOptions.None, TimeSpan.FromSeconds(1));
         }
 
         /// <summary>
@@ -1248,7 +1253,7 @@ namespace DotNet.Util
 
             for (var j = 0; j < subFiles.Length; j++)
             {
-                if (subFiles[j].Extension.ToLower().Equals(".htm"))
+                if (subFiles[j].Extension.Equals(".htm", StringComparison.OrdinalIgnoreCase))
                 {
                     //修复：使用 using 确保 FileStream 在异常路径也释放
                     using (var fs = new FileStream(subFiles[j].FullName, FileMode.Open, FileAccess.Read))
@@ -1533,7 +1538,7 @@ namespace DotNet.Util
                         if (strs != "")
 
 
-                            switch (ruleType.Trim().ToLower())
+                            switch (ruleType.Trim().ToLowerInvariant())
                             {
                                 case "email":
                                     if (IsValidDoEmail(strs) == false)
@@ -1953,7 +1958,7 @@ namespace DotNet.Util
             if (fileName.IsNullOrEmpty() || fileName.IndexOf('.') <= 0)
                 return "";
 
-            fileName = fileName.ToLower().Trim();
+            fileName = fileName.ToLowerInvariant().Trim();
 
             return fileName.Substring(fileName.LastIndexOf('.'), fileName.Length - fileName.LastIndexOf('.'));
         }

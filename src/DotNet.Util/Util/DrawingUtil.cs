@@ -28,34 +28,39 @@ namespace DotNet.Util
         public static byte[] DrawVerifyCode(out string code, int length = 6)
         {
             code = RandomUtil.GetNumber(length);
-            //创建画布
-            var bmp = new Bitmap(4 + 16 * code.Length, 40);
-            //字体
-            var font = new Font("Times New Roman", 16);
-
-            var g = Graphics.FromImage(bmp);
-            g.Clear(Color.White);
-            //画噪线。Random 非线程安全，坐标生成整段加锁。
-            lock (_noiseRandomLock)
+            // 修复 R16：Pen/SolidBrush/Font/MemoryStream 原实现全部未释放，高频出验证码会累积 GDI 与内存句柄
+            using (var bmp = new Bitmap(4 + 16 * code.Length, 40))
+            using (var font = new Font("Times New Roman", 16))
+            using (var g = Graphics.FromImage(bmp))
+            using (var ms = new MemoryStream())
             {
-                for (var i = 0; i < 4; i++)
+                g.Clear(Color.White);
+                //画噪线。Random 非线程安全，坐标生成整段加锁。
+                lock (_noiseRandomLock)
                 {
-                    var x1 = _noiseRandom.Next(bmp.Width);
-                    var y1 = _noiseRandom.Next(bmp.Height);
-                    var x2 = _noiseRandom.Next(bmp.Width);
-                    var y2 = _noiseRandom.Next(bmp.Height);
-                    g.DrawLine(new Pen(_colors.RandomGet()), x1, y1, x2, y2);
+                    for (var i = 0; i < 4; i++)
+                    {
+                        var x1 = _noiseRandom.Next(bmp.Width);
+                        var y1 = _noiseRandom.Next(bmp.Height);
+                        var x2 = _noiseRandom.Next(bmp.Width);
+                        var y2 = _noiseRandom.Next(bmp.Height);
+                        using (var pen = new Pen(_colors.RandomGet()))
+                        {
+                            g.DrawLine(pen, x1, y1, x2, y2);
+                        }
+                    }
                 }
-            }
 
-            //画验证码字符串 
-            for (var i = 0; i < code.Length; i++)
-            {
-                g.DrawString(code[i].ToString(), font, new SolidBrush(_colors.RandomGet()), (float)i * 16 + 2, 8);
-            }
+                //画验证码字符串 
+                for (var i = 0; i < code.Length; i++)
+                {
+                    using (var brush = new SolidBrush(_colors.RandomGet()))
+                    {
+                        g.DrawString(code[i].ToString(), font, brush, (float)i * 16 + 2, 8);
+                    }
+                }
 
             //将验证码图片写入内存流，并将其以 "image/Png" 格式输出 
-            var ms = new MemoryStream();
             try
             {
                 bmp.Save(ms, ImageFormat.Png);
@@ -65,10 +70,6 @@ namespace DotNet.Util
             {
                 return null;
             }
-            finally
-            {
-                g.Dispose();
-                bmp.Dispose();
             }
         }
 
@@ -81,6 +82,11 @@ namespace DotNet.Util
         public static string DrawVerifyCodeBase64String(out string code, int length = 6)
         {
             var bytes = DrawVerifyCode(out code, length);
+            // 修复 R16：原实现 bytes 为 null 时 Convert.ToBase64String 抛 ArgumentNullException
+            if (bytes == null)
+            {
+                return string.Empty;
+            }
 
             return "data:image/png;base64," + Convert.ToBase64String(bytes);
         }

@@ -58,10 +58,11 @@ namespace DotNet.Util
             {
                 Directory.CreateDirectory(logDirectory);
             }
-            var fileName = prefix + DateTime.Now.ToString(BaseSystemInfo.LogFileNamePattern) + "_" + suffix + "_0." + extension;
+            // 修复 R16：日志文件名中的日期固定 InvariantCulture（th-TH 下原实现生成佛历年份 2569）
+            var fileName = prefix + DateTime.Now.ToString(BaseSystemInfo.LogFileNamePattern, System.Globalization.CultureInfo.InvariantCulture) + "_" + suffix + "_0." + extension;
             if (!logFileNamePattern.IsNullOrEmpty())
             {
-                fileName = prefix + DateTime.Now.ToString(logFileNamePattern) + "_" + suffix + "_0." + extension;
+                fileName = prefix + DateTime.Now.ToString(logFileNamePattern, System.Globalization.CultureInfo.InvariantCulture) + "_" + suffix + "_0." + extension;
             }
             FileLogUtil.WriteLog(logDirectory, fileName, exception, extension);
         }

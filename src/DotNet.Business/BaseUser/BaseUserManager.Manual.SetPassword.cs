@@ -39,14 +39,15 @@ namespace DotNet.Business
         /// <returns>处理后的密码</returns>
         public virtual string EncryptUserPassword(string password, string salt = null)
         {
-            var result = SecretUtil.Md5(password, 32).ToUpper();
+            // 修复 R16：MD5 十六进制大写固定 InvariantCulture，避免 tr-TR 下区域性差异
+            var result = SecretUtil.Md5(password, 32).ToUpperInvariant();
 
             if (!salt.IsNullOrEmpty() && (salt.Length == 20))
             {
                 result = salt.Substring(6) + result + salt.Substring(6, 10);
-                result = SecretUtil.Md5(result, 32).ToUpper();
+                result = SecretUtil.Md5(result, 32).ToUpperInvariant();
                 result += salt;
-                result = SecretUtil.Md5(result, 32).ToUpper();
+                result = SecretUtil.Md5(result, 32).ToUpperInvariant();
             }
 
             return result;
