@@ -19,6 +19,7 @@
 ## 二、测试基线与 flaky
 - 基线 1204 例（排除集成），全量 net8.0 ≈25~38s；MsgTests 40 例。
 - **2026-12-26 第 18 轮基线**：net8.0 非集成全量 **1379/1379**（Round17 后 1367 + Round18 12）；net48 `Round18FixTests` 13/13（`Utils.CutString` 仅 net4x 编译）。`DotNet.Util.Tests` 不引用 SQLite/PostgreSQL/MySQL 驱动工程，`PlusSign` 类修复仅能靠构建验证。
+- **2026-12-27 第 19 轮基线**：net8.0 非集成全量 **1386/1386**（1379 + Round19 7）；net48 `Round19FixTests` 9/9（多 2 例 `ImportExcel`）。坑：NPOI `XWPFDocument.Write(stream)` 会关闭输出流，读长度用 `stream.ToArray().Length`。`ExcelToEntityList` 既有契约：按 `cellHeader.Keys` 顺序对 `row.GetCell(i)`（非表头名查找）、遇空行 `break`（故意设计）。
 - 实体 `BaseEntity.IsValid` 的 `[StringLength]` 校验依赖 `gb2312` 编码，须走 `EncodingUtil.GetEncoding`（.NET Core 未注册 CodePages 时 `Encoding.GetEncoding` 抛 `ArgumentException`）；`ValidateUtil.CheckPasswordStrength` 规则是“≥8 位 + 含数字字母 + 不含 123”，与 `Validation.CheckPasswordStrength`（6 位）不同，属既有差异。
 - **2026-12-16 实测基线**：`dotnet test -f net8.0` → **1225 通过 / 111 失败 / 1 跳过 / 共 1337**，约 4~5 s。
   111 个失败**全部**是 IntegrationTests（`DbUtilMethod`/`DbUtilQuery`/`DbUtilWrite`/`DbUtilAdvanced`/`DbHelper`/`SqlServerTestFixture`/`RedisUtil`/`QqwryUtil`），无外部依赖必 FAIL（预期）。
