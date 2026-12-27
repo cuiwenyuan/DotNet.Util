@@ -511,20 +511,119 @@ namespace DotNet.Util
         }
     }
 }
-#elif NETSTANDARD2_0_OR_GREATER
+#else
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.IO;
+using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DotNet.Util
 {
     /// <summary>
     /// Request操作类
+    /// 修复 R20：原文件用 #elif NETSTANDARD2_0_OR_GREATER 提供非 net4x 分支，而该符号在 net5+ 不定义，
+    /// 导致 net6/8/10 下整个 RequestUtil 类型不存在，老程序（net4x）迁移到新框架后引用它直接编译失败。
+    /// 现非 net4x 平台提供不依赖 System.Web 的跨平台方法（ParseUrl / GetResponse）。
     /// </summary>
     public partial class RequestUtil
     {
+        #region P-4 静态只读正则
+        private static readonly Regex IpFormatRegex =
+            new(@"^\d{1,3}[\.]\d{1,3}[\.]\d{1,3}[\.]\d{1,3}$", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
+        private static readonly Regex QueryPairRegex =
+            new(@"(^|&)?(\w+)=([^&]+)(&|$)?", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+        #endregion
+
+        /// <summary>
+        /// 获取一个网页
+        /// </summary>
+        /// <param name="url">地址</param>
+        /// <returns>字符串返回值</returns>
+        public static string GetResponse(string url)
+        {
+            string result = null;
+            WebResponse webResponse = null;
+            StreamReader sr = null;
+            try
+            {
+                var httpWebRequest = (HttpWebRequest)WebRequest.Create(url);
+                httpWebRequest.Method = "GET";
+                webResponse = httpWebRequest.GetResponse();
+                sr = new StreamReader(webResponse.GetResponseStream(), Encoding.UTF8);
+                result = sr.ReadToEnd();
+            }
+            catch
+            {
+                // handle error
+            }
+            finally
+            {
+                if (sr != null)
+                {
+                    sr.Close();
+                }
+                if (webResponse != null)
+                {
+                    webResponse.Close();
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 分析 url 字符串中的参数信息
+        /// 针对get请求的
+        /// </summary>
+        /// <param name="url">输入的 URL</param>
+        /// <param name="baseUrl">输出 URL 的基础部分</param>
+        /// <param name="nvc">输出分析后得到的 (参数名,参数值) 的集合</param>
+        public static void ParseUrl(string url, out string baseUrl, out NameValueCollection nvc)
+        {
+            if (url == null)
+            {
+                throw new ArgumentNullException("url");
+            }
+            nvc = new NameValueCollection();
+            baseUrl = "";
+            if (url == "")
+            {
+                return;
+            }
+            var questionMarkIndex = url.IndexOf('?');
+            if (questionMarkIndex == -1)
+            {
+                baseUrl = url;
+                return;
+            }
+            baseUrl = url.Substring(0, questionMarkIndex);
+            if (questionMarkIndex == url.Length - 1)
+            {
+                return;
+            }
+            var ps = url.Substring(questionMarkIndex + 1);
+            // 开始分析参数对
+            var mc = QueryPairRegex.Matches(ps);
+            foreach (Match m in mc)
+            {
+                nvc.Add(m.Result("$2").ToLowerInvariant(), m.Result("$3"));
+            }
+        }
+
+        /// <summary>
+        /// 通过正则判断字符串是否为IP地址
+        /// </summary>
+        /// <param name="str"></param>
+        /// <returns></returns>
+        private static bool IsIp(string str)
+        {
+            if (str.IsNullOrEmpty() || str.Length < 7 || str.Length > 15) return false;
+
+            return IpFormatRegex.IsMatch(str);
+        }
     }
 }
 #endif

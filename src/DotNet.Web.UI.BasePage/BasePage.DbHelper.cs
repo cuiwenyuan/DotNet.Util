@@ -928,6 +928,26 @@ public partial class BasePage : System.Web.UI.Page
                 case "Member":
                     currentDbHelper = MemberDbHelper;
                     break;
+                // 修复 R20：CWMS/ZBWMS/SPWMS/Budget/CardTicket/ITAMS 有对应属性却缺 case，
+                // 传这些 systemCode 时原实现静默回落默认业务库（错库），现补齐
+                case "CWMS":
+                    currentDbHelper = CwmsDbHelper;
+                    break;
+                case "ZBWMS":
+                    currentDbHelper = ZbwWmsDbHelper;
+                    break;
+                case "SPWMS":
+                    currentDbHelper = SpwWmsDbHelper;
+                    break;
+                case "Budget":
+                    currentDbHelper = BudgetDbHelper;
+                    break;
+                case "CardTicket":
+                    currentDbHelper = CardTicketDbHelper;
+                    break;
+                case "ITAMS":
+                    currentDbHelper = ItamsDbHelper;
+                    break;
                 default:
                     currentDbHelper = DbHelper;
                     break;

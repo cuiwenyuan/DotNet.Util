@@ -54,6 +54,15 @@ namespace DotNet.Business
             status = Status.UserNotFound;
             statusMessage = Status.UserNotFound.ToDescription();
 
+            // 修复 R20：userName 未转义直接拼进 LDAP filter（samAccountName={0}），含 ( ) * \ 等字符时可构造
+            // LDAP 过滤器注入（如 "*)(" 匹配任意用户）；这些字符在合法域账号中不出现，直接拒绝登录
+            if (userName.IndexOfAny(new[] { '(', ')', '*', '\\', '/' }) >= 0)
+            {
+                status = Status.LogonDeny;
+                statusMessage = Msg.Get("Logon.AccessDenied");
+                return baseUserInfo;
+            }
+
             var dirEntry = new DirectoryEntry();
             dirEntry.Path = lDap;
             dirEntry.Username = domain + "\\" + userName;

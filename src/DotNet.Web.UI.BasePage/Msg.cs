@@ -15,7 +15,7 @@ public partial class Msg
     /// </summary>
     /// <param name="content">内容</param>
     /// <returns>转义后的内容</returns>
-    private static string JsEncode(string content)
+    internal static string JsEncode(string content)
     {
         if (content == null)
         {

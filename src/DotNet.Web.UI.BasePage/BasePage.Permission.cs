@@ -267,6 +267,7 @@ public partial class BasePage : System.Web.UI.Page
         PermissionList = IsAuthorized(module + ".List");
         PermissionListAll = IsAuthorized(module + ".ListAll");
         PermissionShow = IsAuthorized(module + ".Show");
+        // 有意设置：PermissionShow 最终以 ".Display" 的授权结果为准（与 PermissionDisplay 同源，既有约定，勿当作冗余赋值删除）
         PermissionShow = IsAuthorized(module + ".Display");
         PermissionView = IsAuthorized(module + ".View");
         PermissionViewAll = IsAuthorized(module + ".ViewAll");
@@ -430,11 +431,12 @@ public partial class BasePage : System.Web.UI.Page
     /// <returns>是否有权限</returns>
     public bool IsUrlAuthorized(string moduleUrl, string userId = null)
     {
-        if (UserInfo.IsAdministrator)
+        // 修复 R20：与 IsAuthorized 一致补 UserInfo 判空，未登录（Session 无用户）时原实现直接 NRE
+        if (UserInfo != null && UserInfo.IsAdministrator)
         {
             return true;
         }
-        if (userId.IsNullOrEmpty())
+        if (UserInfo != null && userId.IsNullOrEmpty())
         {
             userId = UserInfo.Id.ToString();
         }
@@ -476,11 +478,12 @@ public partial class BasePage : System.Web.UI.Page
     public bool IsModuleAuthorized(string moduleCode, string userId = null)
     {
         // 默认就当是判断本用户的权限吧，否则这个程序太复杂了
-        if (UserInfo.IsAdministrator)
+        // 修复 R20：与 IsAuthorized 一致补 UserInfo 判空，未登录时原实现直接 NRE
+        if (UserInfo != null && UserInfo.IsAdministrator)
         {
             return true;
         }
-        if (userId.IsNullOrEmpty())
+        if (UserInfo != null && userId.IsNullOrEmpty())
         {
             userId = UserInfo.Id.ToString();
         }

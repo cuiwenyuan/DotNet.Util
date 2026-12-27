@@ -44,6 +44,8 @@ public partial class BasePage : System.Web.UI.Page
         dt.Columns.Add("CacheSize", typeof(long));
 
         var enumerator = HttpRuntime.Cache.GetEnumerator();
+        // 修复 R20：原实现在 while 循环里对每条缓存都执行 GC.Collect() + GC.WaitForFullGCComplete()，
+        // 大缓存应用上诊断页每次打开都会触发成百上千次全代 GC（秒级卡顿），现仅在统计前收集一次
         GC.Collect();
         GC.WaitForFullGCComplete();
         var start = GC.GetTotalMemory(true);
@@ -54,9 +56,7 @@ public partial class BasePage : System.Web.UI.Page
             if (enumerator.Key != null)
             {
                 row["CacheKey"] = enumerator.Key.ToString();
-                GC.Collect();
-                GC.WaitForFullGCComplete();
-                var end = GC.GetTotalMemory(true);
+                var end = GC.GetTotalMemory(false);
                 var size = end - start;
                 start = end;
                 row["CacheSize"] = size;

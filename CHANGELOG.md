@@ -145,6 +145,14 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - `RandomUtil.GetRandom(minimum, maximal)` 与 `GetRandom()`：当 `maximal` / `Maximal` 为 `int.MaxValue` 时 `maximal + 1` 溢出为负导致必抛 `ArgumentOutOfRangeException`；`NextInt` 改用 `long` 区间与 64 位随机数拒绝采样，覆盖 `[int.MinValue, int.MaxValue]` 全区间（跨度 `2^32` 也不会截断除零）且无取模偏差。
   - `Msg.Get(key, culture)` / `Msg.GetOrDefault(key, culture, defaultValue)`：`culture` 为 `null` 或空串时原跳过中文默认语言回退直接返回键名/`defaultValue`（与“回退规则同 Get(key)”文档不符），现先回退 `zh-CN` 再回退；`Register`/`LoadJsonOverride` 写入语言包时跳过 `null` 键词条，避免 `ConcurrentDictionary` 抛 `ArgumentNullException`。
   - 新增 `Round19FixTests`（net8.0 7 例 7/7、net48 9 例 9/9，net48 多出 2 例 `ImportExcel` 用例）。
+- **第 20 轮复查修复（.NET Framework 老平台兼容专题）**：
+  - `RequestUtil` 整个类在 net6/8/10 下根本不存在：原文件用 `#elif NETSTANDARD2_0_OR_GREATER` 提供非 net4x 分支，而该符号在 net5+ 不定义，netstandard2.0/2.1 分支还是空类，导致 net4x 老程序迁移到 .NET 6/8/10 后引用 `RequestUtil` 直接编译失败。现非 net4x 平台补齐不依赖 `System.Web` 的跨平台方法 `ParseUrl` / `GetResponse`（行为与 net4x 一致；`HttpContext` 相关方法仍仅 net4x 提供）。新增 `Round20FixTests`（4 例，net8.0/net48 双端验证行为一致）。
+  - `DotNet.Web.UI.BasePage` 包 `MessageBox`（net4x WebForm 弹窗）全部方法直接字符串拼接 `<script>` 未做 JS 转义，消息含单引号时 JS 语法错误甚至被注入（同程序集 `Msg` 类已有 `JsEncode` 却未复用）；`ShowAlert(message, layerAlert)` 把 `layerAlert` 误传给 `Msg.LayerAlert` 的 `fail` 参数，默认调用弹出红色错误图标；`Redirect(url)` 为空时把纯文本注册为启动脚本（输出 `<script>跳转地址不能为空。</script>` 触发 JS 语法错误）。现统一复用 `Msg.JsEncode`（改 internal）转义、修正参数、空地址改为弹窗提示。
+  - `BasePage.GetCurrentDbHelper(systemCode)`：`CWMS`/`ZBWMS`/`SPWMS`/`Budget`/`CardTicket`/`ITAMS` 六个子系统有对应 DbHelper 属性却缺 case，传这些 systemCode 时静默回落默认业务库（错库）；补齐。
+  - `BasePage.IsUrlAuthorized` / `IsModuleAuthorized`：未判 `UserInfo == null`（`IsAuthorized` 有），未登录调用直接 `NullReferenceException`；补判空。
+  - `WebUtil.LogonByLdap`：`userName` 未转义直接拼进 LDAP filter（`samAccountName={0}`），含 `( ) * \` 等字符时可构造过滤器注入匹配任意用户；这些字符在合法域账号中不出现，现直接拒绝登录。
+  - `BasePage.ListServerCache`：原在循环内对每条缓存都执行 `GC.Collect()` + `GC.WaitForFullGCComplete()`，大缓存应用上诊断页每次打开触发成百上千次全代 GC（秒级卡顿）；改为统计前收集一次。
+  - 核实为既有行为不改：`BasePage.GetParameterOpenId` 的 `Response.Write(userName)`（SSO 调试遗留，输出语义未动）、`BasePage.UserInfo` getter 不回写 Session、`GetOrganizationTree` 共享静态缓存键（组织树全用户一致）。
 
 ## [1.2.2026.918] - 2026-09-18
 
