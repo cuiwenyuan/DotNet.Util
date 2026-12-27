@@ -145,11 +145,27 @@ namespace DotNet.Util
                     //修复：表头可能是数字/公式单元格，StringCellValue 会抛异常，统一取值
                     columnName = GetCellStringValue(headerRow.GetCell(i));
                 }
+                if (string.IsNullOrEmpty(columnName))
+                {
+                    columnName = "Columns" + i;
+                }
+                // 修复 R19：重名表头原实现 dt.Columns.Add 直接抛 DuplicateNameException，自动追加序号保证唯一
+                if (dt.Columns.Contains(columnName))
+                {
+                    var baseName = columnName;
+                    var suffix = 1;
+                    while (dt.Columns.Contains(baseName + suffix))
+                    {
+                        suffix++;
+                    }
+                    columnName = baseName + suffix;
+                }
                 var column = new DataColumn(columnName);
                 dt.Columns.Add(column);
             }
 
             //从第2行起添加内容行
+            var headerFirst = headerRow.FirstCellNum;
             for (var i = sheet.FirstRowNum + 1; i <= sheet.LastRowNum; i++)
             {
                 var row = sheet.GetRow(i);
@@ -160,16 +176,15 @@ namespace DotNet.Util
                 }
                 var dr = dt.NewRow();
 
-                // 2012.09.12 Pcsky 设置dataRow的索引号从0开始
-                var k = 0;
-                for (var j = row.FirstCellNum; j < cellCount; j++)
+                // 修复 R19：原实现按 row.FirstCellNum 起顺序写入 dr[0..k]，当某行第 0 个单元格为空
+                // （FirstCellNum 变成 1）时整行向左错位列。改为统一按表头列号 j 映射到第 j - headerFirst 列。
+                for (var j = headerFirst; j < cellCount; j++)
                 {
-                    //修复：原代码把 ICell 对象直接赋给了 string 列，应读取单元格的值
-                    if (k < dt.Columns.Count)
+                    var colIndex = j - headerFirst;
+                    if (colIndex < dt.Columns.Count)
                     {
-                        dr[k] = GetCellStringValue(row.GetCell(j));
+                        dr[colIndex] = GetCellStringValue(row.GetCell(j));
                     }
-                    k++;
                 }
 
                 dt.Rows.Add(dr);
@@ -201,7 +216,8 @@ namespace DotNet.Util
                         // 必须先判断日期格式，否则所有数字（数量、金额、电话等）导入后都会变成乱码日期
                         if (NPOI.SS.UserModel.DateUtil.IsCellDateFormatted(cell))
                         {
-                            return cell.DateCellValue.ToString();
+                            // 修复 R19：固定 InvariantCulture 日期格式，避免 th-TH 输出佛历年份等区域性差异
+                            return cell.DateCellValue.ToString(BaseSystemInfo.DateTimeFormat, System.Globalization.CultureInfo.InvariantCulture);
                         }
                         return cell.NumericCellValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     case CellType.Boolean:
@@ -214,7 +230,7 @@ namespace DotNet.Util
                                 return cell.StringCellValue ?? string.Empty;
                             case CellType.Numeric:
                                 return NPOI.SS.UserModel.DateUtil.IsCellDateFormatted(cell)
-                                    ? cell.DateCellValue.ToString()
+                                    ? cell.DateCellValue.ToString(BaseSystemInfo.DateTimeFormat, System.Globalization.CultureInfo.InvariantCulture)
                                     : cell.NumericCellValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
                             case CellType.Boolean:
                                 return cell.BooleanCellValue.ToString();

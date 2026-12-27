@@ -138,8 +138,9 @@ namespace DotNet.Util
                 return text;
             }
 
-            if (!string.IsNullOrEmpty(culture) &&
-                !string.Equals(culture, DefaultLanguage, StringComparison.OrdinalIgnoreCase))
+            // 修复 R19：culture 为 null/空串时也应回退到默认语言(zh-CN)，与注释“回退规则同 Get(key)”一致，
+            // 原先条件里的 !string.IsNullOrEmpty(culture) 会跳过中文回退直接返回键名。
+            if (!string.Equals(culture, DefaultLanguage, StringComparison.OrdinalIgnoreCase))
             {
                 text = Lookup(key, DefaultLanguage);
                 if (text != null)
@@ -213,8 +214,8 @@ namespace DotNet.Util
                 return text;
             }
 
-            if (!string.IsNullOrEmpty(culture) &&
-                !string.Equals(culture, DefaultLanguage, StringComparison.OrdinalIgnoreCase))
+            // 修复 R19：与 Get(key, culture) 一致，culture 为 null/空串时先回退默认语言(zh-CN)，再回退 defaultValue
+            if (!string.Equals(culture, DefaultLanguage, StringComparison.OrdinalIgnoreCase))
             {
                 text = Lookup(key, DefaultLanguage);
                 if (text != null)
@@ -338,6 +339,8 @@ namespace DotNet.Util
 
             foreach (var item in messages)
             {
+                // ConcurrentDictionary 不接受 null 键，跳过非法词条避免整条注册中断
+                if (item.Key == null) continue;
                 pack[item.Key] = item.Value;
             }
         }

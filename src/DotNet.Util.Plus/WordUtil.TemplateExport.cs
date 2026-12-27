@@ -159,6 +159,12 @@ namespace DotNet.Util
 
                 //从每一行的第一个单元格字符数据，如果存在grid占位符中，则需要进行grid处理
                 var cells = row.GetTableCells();
+                if (cells == null || cells.Count == 0)
+                {
+                    // 修复 R19：无单元格行原实现直接取 cells[0] 抛 IndexOutOfRangeException
+                    _rowIndex++;
+                    continue;
+                }
                 var cell = cells[0];
                 var _gridPlaceholderName = cell.GetText();
                 var gridReplacement = gridReplacements?.FirstOrDefault(p => p.Placeholder == _gridPlaceholderName);
@@ -317,7 +323,8 @@ namespace DotNet.Util
         /// <param name="replace"></param>
         private static void ReplaceTextInRun(XWPFParagraph paragraph, ReplacementBasic replace)
         {
-            if (replace == null || replace.Type != PlaceholderTypeEnum.Text || string.IsNullOrWhiteSpace(paragraph.Text))
+            if (replace == null || replace.Type != PlaceholderTypeEnum.Text
+                || string.IsNullOrEmpty(replace.Placeholder) || string.IsNullOrWhiteSpace(paragraph.Text))
             {
                 return;
             }
@@ -328,16 +335,29 @@ namespace DotNet.Util
                 paragraph.ReplaceText("{ }", "");
             }
 
-            TextSegment ts = paragraph.SearchText(replace.Placeholder, new PositionInParagraph());
-            if (ts == null || !(ts.BeginRun != ts.EndRun || ts.BeginChar != ts.EndChar))
+            // 修复 R19：原实现末尾无条件递归 ReplaceTextInRun，当 replace.Text 自身包含同一占位符
+            // （如 "{X}" → "A{X}"）时会无限递归直到 StackOverflow（进程崩溃且无法 catch）。
+            // 改为有上限的非递归循环：自引用替换只做一轮，其余以“文本未再变化”作为收敛条件。
+            var selfReferencing = (replace.Text ?? string.Empty).Contains(replace.Placeholder);
+            for (var pass = 0; pass < 100; pass++)
             {
-                return;
+                if (string.IsNullOrWhiteSpace(paragraph.Text))
+                {
+                    break;
+                }
+                TextSegment ts = paragraph.SearchText(replace.Placeholder, new PositionInParagraph());
+                if (ts == null)
+                {
+                    break;
+                }
+
+                var before = paragraph.Text;
+                paragraph.ReplaceText(replace.Placeholder, replace.Text);
+                if (selfReferencing || string.Equals(before, paragraph.Text, StringComparison.Ordinal))
+                {
+                    break;
+                }
             }
-
-            paragraph.ReplaceText(replace.Placeholder, replace.Text);
-
-            //利用递归处理同一个占位符
-            ReplaceTextInRun(paragraph, replace);
         }
 
         /// <summary>
@@ -373,20 +393,55 @@ namespace DotNet.Util
             //再beginrun的位置插入图片
             foreach (var picture in picList)
             {
+                // 修复 R19：原实现无差别 pictureData.Dispose() 把调用方传入的流也关掉，且第二次复用同一 Picture 时
+                // 流位置已在末尾导致取不到字节；现仅释放本方法从文件打开的流，并在使用前复位可寻址流位置。
                 var pictureData = picture.PictureData;
-                if (pictureData == null || pictureData.Length == 0)
+                var openedFromFile = false;
+                long dataLength = 0;
+                try
+                {
+                    if (pictureData != null) dataLength = pictureData.Length;
+                }
+                catch (Exception)
+                {
+                    pictureData = null;
+                    dataLength = 0;
+                }
+
+                if (pictureData == null || dataLength == 0)
                 {
                     try
                     {
-                        pictureData = File.OpenRead(picture.PictureUrl);
+                        if (!string.IsNullOrEmpty(picture.PictureUrl))
+                        {
+                            pictureData = File.OpenRead(picture.PictureUrl);
+                            openedFromFile = true;
+                        }
                     }
                     catch (Exception)
                     {
                     }
                 }
 
-                if (pictureData == null || pictureData.Length == 0)
+                if (pictureData == null)
                 {
+                    begin_run.AppendText(picture.FileName);
+                    continue;
+                }
+
+                try
+                {
+                    if (pictureData.CanSeek) pictureData.Position = 0;
+                    dataLength = pictureData.Length;
+                }
+                catch (Exception)
+                {
+                    dataLength = 0;
+                }
+
+                if (dataLength == 0)
+                {
+                    if (openedFromFile) pictureData.Dispose();
                     begin_run.AppendText(picture.FileName);
                     continue;
                 }
@@ -398,7 +453,10 @@ namespace DotNet.Util
                 NPOI.OpenXmlFormats.Dml.WordProcessing.CT_Inline inline = begin_run.GetCTR().GetDrawingList()[0].inline[0];
                 inline.docPr.id = 1;
 
-                pictureData.Dispose();
+                if (openedFromFile)
+                {
+                    pictureData.Dispose();
+                }
             }
             //然后清空所有run
             for (int i = beginIndex; i <= endIndex; i++)
@@ -465,10 +523,12 @@ namespace DotNet.Util
                 {
                     foreach (var sourcePa in sourceCell.Paragraphs)
                     {
+                        // 修复 R19：无 Run 段落（模板单元格常见的尾部空段落）原实现调用 targetCell.SetText(sourceCell.GetText())，
+                        // 会把整个单元格的全部文本重复写入新单元格，导致每行数据内容翻倍。现按源段落 1:1 复制段落。
+                        var targetPa = targetCell.AddParagraph();
+                        targetPa.Alignment = sourcePa.Alignment;
                         if (sourcePa.Runs != null && sourcePa.Runs.Count > 0)
                         {
-                            var targetPa = targetCell.AddParagraph();
-                            targetPa.Alignment = sourcePa.Alignment;
                             foreach (var srcR in sourcePa.Runs)
                             {
                                 XWPFRun tarR = targetPa.CreateRun();
@@ -490,9 +550,9 @@ namespace DotNet.Util
                                 tarR.CharacterSpacing = srcR.CharacterSpacing;
                             }
                         }
-                        else
+                        else if (!string.IsNullOrEmpty(sourcePa.Text))
                         {
-                            targetCell.SetText(sourceCell.GetText());
+                            targetPa.CreateRun().SetText(sourcePa.Text);
                         }
                     }
                 }

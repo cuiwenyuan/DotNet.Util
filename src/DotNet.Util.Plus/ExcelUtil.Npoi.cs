@@ -365,16 +365,26 @@ namespace DotNet.Util
                     var subClassInfo = t.GetType().GetProperty(subClassName); // 获取子类的类型
                     if (subClassInfo != null)
                     {
-                        // 2)获取子类的实例
-                        var subClassEn = t.GetType().GetProperty(subClassName)?.GetValue(t, null);
                         // 3)根据属性名称获取子类里的属性信息
                         var propertyInfo = subClassInfo.PropertyType.GetProperty(subClassPropertyName);
                         if (propertyInfo != null)
                         {
                             try
                             {
-                                // Excel单元格的值转换为对象属性的值，若类型不对，记录出错信息
-                                propertyInfo.SetValue(subClassEn, GetExcelCellToProperty(propertyInfo.PropertyType, row.GetCell(i)), null);
+                                // 修复 R19：导航子对象未初始化（null）时，原实现对 null 目标 SetValue 抛 TargetException，
+                                // 被 catch 后该列导入失败；类型可实例化时自动创建子对象并回填到父对象。
+                                var subClassEn = subClassInfo.GetValue(t, null);
+                                if (subClassEn == null && subClassInfo.CanWrite
+                                    && !subClassInfo.PropertyType.IsAbstract && !subClassInfo.PropertyType.IsInterface)
+                                {
+                                    subClassEn = Activator.CreateInstance(subClassInfo.PropertyType);
+                                    subClassInfo.SetValue(t, subClassEn, null);
+                                }
+                                if (subClassEn != null)
+                                {
+                                    // Excel单元格的值转换为对象属性的值，若类型不对，记录出错信息
+                                    propertyInfo.SetValue(subClassEn, GetExcelCellToProperty(propertyInfo.PropertyType, row.GetCell(i)), null);
+                                }
                             }
                             catch (Exception ex)
                             {
@@ -476,26 +486,55 @@ namespace DotNet.Util
                     break;
             }
 
-            var valueDataType = distanceType.Name;
+            // 修复 R19：Nullable<T>（如 int?/DateTime?）的 Type.Name 是 "Nullable`1"，
+            // 原实现据此走 switch 全部落空，可空属性永远拿到 null。先取底层非空类型再匹配。
+            var actualType = Nullable.GetUnderlyingType(distanceType) ?? distanceType;
+            var valueDataType = actualType.Name;
 
             // 在这里进行特定类型的处理
             switch (valueDataType.ToUpper(CultureInfo.InvariantCulture)) // 以防出错，全部大写（固定区域性）
             {
                 case "STRING":
-                    if (sourceValue != null) rs = sourceValue.ToString();
+                    if (sourceValue != null) rs = sourceValue is string strVal ? strVal : Convert.ToString(sourceValue, CultureInfo.InvariantCulture);
                     break;
                 case "INT":
                 case "INT16":
                 case "INT32":
+                case "INT64":
+                case "UINT16":
+                case "UINT32":
+                case "UINT64":
+                case "BYTE":
+                case "SBYTE":
                 case "FLOAT":
                 case "SINGLE":
+                case "DOUBLE":
                 case "DECIMAL":
                     // 修复 R15-4：原实现无论单元格类型都取 sourceCell.NumericCellValue，
                     // 文本单元格（如 "123"）访问 NumericCellValue 会抛 InvalidOperationException；
                     // 改为用已提取的 sourceValue（数值单元格仍是 double，按 InvariantCulture 转字符串）
+                    // 修复 R19：补齐 long/Int64、double/Double、byte 等数值分支，原实现这些类型静默落默认值 0。
                     if (sourceValue != null)
                     {
-                        rs = Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
+                        rs = Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), actualType, CultureInfo.InvariantCulture);
+                    }
+                    break;
+                case "BOOLEAN":
+                    if (sourceValue != null)
+                    {
+                        if (sourceValue is bool boolValue)
+                        {
+                            rs = boolValue;
+                        }
+                        else if (double.TryParse(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var numBool))
+                        {
+                            // 兼容数字单元格 0/1 导入 bool
+                            rs = numBool != 0;
+                        }
+                        else
+                        {
+                            rs = Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), typeof(bool), CultureInfo.InvariantCulture);
+                        }
                     }
                     break;
                 case "DATE":
@@ -513,7 +552,7 @@ namespace DotNet.Util
                         else if (sourceCell.CellType == CellType.Numeric || sourceCell.CellType == CellType.Formula)
                         {
                             // 数字单元格未设置日期格式：按 Excel 序列日期无法可靠解析，保持抛出以便调用方记录行错误
-                            rs = (DateTime)Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
+                            rs = Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), actualType, CultureInfo.InvariantCulture);
                         }
                         else if (DateTime.TryParse(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate))
                         {
@@ -521,7 +560,7 @@ namespace DotNet.Util
                         }
                         else
                         {
-                            rs = (DateTime)Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), distanceType, CultureInfo.InvariantCulture);
+                            rs = Convert.ChangeType(Convert.ToString(sourceValue, CultureInfo.InvariantCulture), actualType, CultureInfo.InvariantCulture);
                         }
                     }
                     break;

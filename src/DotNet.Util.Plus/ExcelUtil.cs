@@ -122,9 +122,19 @@ namespace DotNet.Util
                     safeSheetName = safeSheetName.Replace(c, '_');
                 }
                 safeSheetName = safeSheetName.Replace("..", "_"); // 防目录穿越
+                // 修复 R19：Path.GetInvalidFileNameChars 不含 Excel 工作表名禁用的 '[' ']'，
+                // 且 HSSF 工作表名最长 31 字符，超长或含 '[' ']' 时 CreateSheet 抛 ArgumentException。
+                foreach (var c in new[] { '\\', '/', '*', '?', ':', '[', ']' })
+                {
+                    safeSheetName = safeSheetName.Replace(c, '_');
+                }
                 if (string.IsNullOrEmpty(safeSheetName))
                 {
                     safeSheetName = "Sheet";
+                }
+                if (safeSheetName.Length > 31)
+                {
+                    safeSheetName = safeSheetName.Substring(0, 31);
                 }
                 var fileName = safeSheetName + "-" + DateTime.Now.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture) + ".xls"; // 文件名称
                 var urlPath = "UpFiles/ExcelFiles/" + fileName; // 文件下载的URL地址，供给前台下载
@@ -163,6 +173,11 @@ namespace DotNet.Util
                         {
                             // 3.1.1 解析子类属性(这里只解析1层子类，多层子类未处理)
                             var propertyArray = keys[i].Split(new string[] { "." }, StringSplitOptions.RemoveEmptyEntries);
+                            // 修复 R19：键形如 "Sub." 时 RemoveEmptyEntries 后长度不足 2，原实现 propertyArray[1] 越界
+                            if (propertyArray.Length < 2)
+                            {
+                                continue;
+                            }
                             var subClassName = propertyArray[0]; // '.'前面的为子类的名称
                             var subClassPropertyName = propertyArray[1]; // '.'后面的为子类的属性名称
                             var subClassInfo = e.GetType().GetProperty(subClassName); // 获取子类的类型
@@ -172,7 +187,8 @@ namespace DotNet.Util
                                 var subClassEn = e.GetType().GetProperty(subClassName)?.GetValue(e, null);
                                 // 3.1.3 根据属性名称获取子类里的属性类型
                                 propertyInfo = subClassInfo.PropertyType.GetProperty(subClassPropertyName);
-                                if (propertyInfo != null)
+                                // 修复 R19：子对象未初始化（null）时跳过该列，避免整份 Excel 导出失败
+                                if (propertyInfo != null && subClassEn != null)
                                 {
                                     properotyValue = propertyInfo.GetValue(subClassEn, null); // 获取子类属性的值
                                 }
@@ -191,11 +207,14 @@ namespace DotNet.Util
                         // 3.3 属性值经过转换赋值给单元格值
                         if (properotyValue != null)
                         {
-                            cellValue = properotyValue.ToString();
-                            // 3.3.1 对时间初始值赋值为空
-                            if (cellValue.Trim() == "0001/1/1 0:00:00" || cellValue.Trim() == "0001/1/1 23:59:59")
+                            // 修复 R19：DateTime.MinValue 原按固定中文字符串比对，非 zh-CN 区域性格式对不上会输出 0001 年日期
+                            if (properotyValue is DateTime minDate && minDate == DateTime.MinValue)
                             {
                                 cellValue = "";
+                            }
+                            else
+                            {
+                                cellValue = properotyValue.ToString();
                             }
                         }
 

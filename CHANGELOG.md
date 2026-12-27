@@ -132,6 +132,19 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - `UserConfigUtil.SetValue(..., checkExists: true)` 在节点缺失时新建 `<add>` 节点后仍返回 `false`，现仅真正新增成功才返回 `true`。
   - `ExcelUtil`：`ExcelToDataTable` 表头为空改用 `Columns{i}`，表头重名时自动追加递增序号（`金额`、`金额1`…）不再抛 `DuplicateNameException`；`ExcelRowToEntity` 键形如 `"Sub."`（拆分后不足两段）原抛 `IndexOutOfRangeException`，现跳过该键；`ExcelToXlsxByNpoi` 带 `fieldList` 分支中异常 `continue` 导致列号不前进、后续列整体错位覆盖，现无论成败均推进列号。
   - 新增 `Round18FixTests`（13 例，net8.0 12/12、net48 13/13；`Utils.CutString` 用例仅 net4x 编译）。
+- **第 19 轮复查修复**：
+  - `ExcelUtil.ExcelToEntityList` 类型转换（`GetExcelCellToProperty`）原漏掉 `long`/`Int64`、`double`/`Double`、`bool`/`Boolean` 分支，且未处理 `Nullable<T>`（`Type.Name` 为 ``Nullable`1`` 匹配不到任何 case），导致这些属性导入后静默为 `0` / `false` / `null`；现补齐上述类型分支并先取 `Nullable.GetUnderlyingType` 底层类型做转换（`bool` 兼容布尔单元格与数字 0/1）。注意：升级后原本静默落默认值的列会真正写入 Excel 中的值。
+  - `ExcelRowToEntity`（`Sub.Name` 嵌套属性映射）：子对象属性未初始化（`null`）且可写、可实例化时自动创建并回填父对象，不再对 `null` 目标 `SetValue` 抛异常后吞掉，导致子属性整列导入失败。
+  - `ImportExcel`（仅 net4x 编译）：数据行原按 `row.FirstCellNum` 起顺序写入 `dr[0..]`，某行首单元格缺失时整行向左错位；现统一按表头列号映射到 `dr[j - headerFirst]`。表头重名时自动追加唯一后缀（原抛 `DuplicateNameException`），空表头回退 `Columns{i}`；日期单元格输出固定 `BaseSystemInfo.DateTimeFormat`（InvariantCulture，避免 th-TH 佛历等区域性差异）。
+  - `EntityListToExcel2003`（仅 net4x 编译）：工作表名补过滤 Excel 禁用的 `[` `]` 等字符并截断至 31 字符（原 `CreateSheet` 抛 `ArgumentException`）；子属性键形如 `"Sub."` 时跳过（原越界）；子对象为 `null` 时跳过该列而非让整份导出失败；`DateTime.MinValue` 直接按 `DateTime` 类型比较置空（原先比对固定中文字符串 `"0001/1/1 0:00:00"`，非中文区域下失效）。
+  - `WordUtil` 模板导出：
+    - `CopyRow` 对无 Run 的段落（如模板单元格尾部空段落）不再调用 `targetCell.SetText(sourceCell.GetText())`——原实现会把整格全部文本重复写进新单元格，导致带空段落的模板每行数据内容翻倍；现按源段落 1:1 生成段落与 Run。
+    - `ReplaceTextInRun` 去掉末尾无条件自递归：当替换文本自身包含占位符（如 `"{X}"` → `"A{X}"`）时原实现无限递归直至 `StackOverflow`（直接崩进程、无法 catch）；现改为有上限的非递归循环，自引用替换只执行一轮，其余以“文本未再变化”为收敛条件。
+    - `ReplacePictureInRun` 不再 `Dispose` 调用方传入的 `PictureData` 流（仅释放本方法 `File.OpenRead` 打开的流），并在使用前复位可寻址流位置，修复同一图片跨段落/跨行复用时第二次读取失败或流已关闭的问题。
+    - `ReplaceInTable` 跳过 `GetTableCells()` 为空的行，避免直接取 `cells[0]` 越界。
+  - `RandomUtil.GetRandom(minimum, maximal)` 与 `GetRandom()`：当 `maximal` / `Maximal` 为 `int.MaxValue` 时 `maximal + 1` 溢出为负导致必抛 `ArgumentOutOfRangeException`；`NextInt` 改用 `long` 区间与 64 位随机数拒绝采样，覆盖 `[int.MinValue, int.MaxValue]` 全区间（跨度 `2^32` 也不会截断除零）且无取模偏差。
+  - `Msg.Get(key, culture)` / `Msg.GetOrDefault(key, culture, defaultValue)`：`culture` 为 `null` 或空串时原跳过中文默认语言回退直接返回键名/`defaultValue`（与“回退规则同 Get(key)”文档不符），现先回退 `zh-CN` 再回退；`Register`/`LoadJsonOverride` 写入语言包时跳过 `null` 键词条，避免 `ConcurrentDictionary` 抛 `ArgumentNullException`。
+  - 新增 `Round19FixTests`（net8.0 7 例 7/7、net48 9 例 9/9，net48 多出 2 例 `ImportExcel` 用例）。
 
 ## [1.2.2026.918] - 2026-09-18
 

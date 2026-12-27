@@ -55,23 +55,25 @@ namespace DotNet.Util
         /// 生成 [minInclusive, maxExclusive) 范围内的加密安全随机整数。
         /// RandomNumberGenerator.GetInt32 仅 net6+ 可用，此处用字节重采样以兼容 net462/netstandard2.0。
         /// </summary>
-        private static int NextInt(int minInclusive, int maxExclusive)
+        private static int NextInt(long minInclusive, long maxExclusive)
         {
             if (minInclusive >= maxExclusive)
             {
                 throw new ArgumentOutOfRangeException(nameof(maxExclusive), "max must be greater than min.");
             }
-            var range = (uint)(maxExclusive - minInclusive);
-            var buffer = new byte[4];
-            uint value;
+            // 修复 R19：minInclusive/maxExclusive 改为 long 计算跨度，避免 GetRandom(0, int.MaxValue) 上界 +1 溢出 int；
+            // 完整 [int.MinValue, int.MaxValue] 的跨度可达 2^32，用 64 位随机数取模避免 (uint) 截断为 0 导致除零。
+            var range = (ulong)(maxExclusive - minInclusive);
+            var buffer = new byte[8];
+            ulong value;
             // 拒绝采样以避免取模偏差
-            var limit = uint.MaxValue - (uint.MaxValue % range);
+            var limit = ulong.MaxValue - (ulong.MaxValue % range);
             do
             {
                 _rng.GetBytes(buffer);
-                value = BitConverter.ToUInt32(buffer, 0);
+                value = BitConverter.ToUInt64(buffer, 0);
             } while (value >= limit);
-            return (int)(minInclusive + (value % range));
+            return (int)(minInclusive + (long)(value % range));
         }
 
         #region public static string GetString() 产生随机字符
@@ -125,8 +127,8 @@ namespace DotNet.Util
         /// <returns>随机数</returns>
         public static int GetRandom()
         {
-            //修复：NextInt 上界为开区间，需 +1 才能取到 Maximal（如 999999）
-            return NextInt(Minimum, Maximal + 1);
+            //修复：NextInt 上界为开区间，需 +1 才能取到 Maximal（如 999999）；转 long 防 int.MaxValue 溢出
+            return NextInt(Minimum, (long)Maximal + 1);
         }
         #endregion
 
@@ -139,8 +141,8 @@ namespace DotNet.Util
         /// <returns>随机数</returns>
         public static int GetRandom(int minimum, int maximal)
         {
-            //修复：maximal 按文档含义为最大值（包含），NextInt 上界为开区间需 +1
-            return NextInt(minimum, maximal + 1);
+            //修复：maximal 按文档含义为最大值（包含），NextInt 上界为开区间需 +1；转 long 防 int.MaxValue 溢出
+            return NextInt(minimum, (long)maximal + 1);
         }
         #endregion
     }
