@@ -55,14 +55,24 @@ namespace DotNet.Util
                 for (var i = 0; i < header.LastCellNum; i++)
                 {
                     var obj = GetValueType(header.GetCell(i));
-                    if (obj == null || obj.ToString() == string.Empty)
+                    var columnName = obj == null ? string.Empty : obj.ToString();
+                    if (columnName == string.Empty)
                     {
-                        dt.Columns.Add(new DataColumn("Columns" + i));
+                        columnName = "Columns" + i;
                     }
-                    else
+                    // 修复 R18：表头重名（如两列都叫“金额”）时 dt.Columns.Add 抛 DuplicateNameException，
+                    // 整个导入直接失败；重名列自动追加序号保证唯一。
+                    if (dt.Columns.Contains(columnName))
                     {
-                        dt.Columns.Add(new DataColumn(obj.ToString()));
+                        var baseName = columnName;
+                        var suffix = 1;
+                        while (dt.Columns.Contains(baseName + suffix))
+                        {
+                            suffix++;
+                        }
+                        columnName = baseName + suffix;
                     }
+                    dt.Columns.Add(new DataColumn(columnName));
 
                     columns.Add(i);
                 }
@@ -345,6 +355,11 @@ namespace DotNet.Util
                 {
                     // 1)解析子类属性
                     var propertyArray = keys[i].Split(DotSeparator, StringSplitOptions.RemoveEmptyEntries);
+                    if (propertyArray.Length < 2)
+                    {
+                        // 修复 R18：键形如 "UserEn." / ".Name" 时 RemoveEmptyEntries 后长度不足 2，原实现抛 IndexOutOfRangeException
+                        continue;
+                    }
                     var subClassName = propertyArray[0]; // '.'前面的为子类的名称
                     var subClassPropertyName = propertyArray[1]; // '.'后面的为子类的属性名称
                     var subClassInfo = t.GetType().GetProperty(subClassName); // 获取子类的类型

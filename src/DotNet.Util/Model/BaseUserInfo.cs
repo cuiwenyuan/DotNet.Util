@@ -68,10 +68,21 @@ namespace DotNet.Util
                 // 2016-05-17 吉日嘎拉 进行令牌优化
                 if (!authorizationCode.IsNullOrEmpty())
                 {
-                    if (url.IndexOf("code", StringComparison.OrdinalIgnoreCase) < 0)
+                    // 修复 R18：原实现用 url.IndexOf("code") 判断，URL 路径/主机名里出现 code 子串
+                    //（如 /barcode、/decode、?x=code）就被误判为"已带令牌"，导致授权码被丢弃。
+                    // 改为只认 {code} 占位符或 code= 查询参数。
+                    var hasPlaceholder = url.IndexOf("{code}", StringComparison.OrdinalIgnoreCase) >= 0;
+                    var hasCodeParam = url.IndexOf("?code=", StringComparison.OrdinalIgnoreCase) >= 0
+                        || url.IndexOf("&code=", StringComparison.OrdinalIgnoreCase) >= 0
+                        || url.StartsWith("code=", StringComparison.OrdinalIgnoreCase);
+                    if (hasPlaceholder)
+                    {
+                        url = url.Replace("{code}", authorizationCode).Replace("{Code}", authorizationCode).Replace("{CODE}", authorizationCode);
+                    }
+                    else if (!hasCodeParam)
                     {
                         // 2016-05-19 吉日嘎拉 优化参数
-                        if (url.IndexOf("?", StringComparison.OrdinalIgnoreCase) < 0)
+                        if (url.IndexOf("?", StringComparison.Ordinal) < 0)
                         {
                             url = url + "?code=" + authorizationCode;
                         }
@@ -79,10 +90,6 @@ namespace DotNet.Util
                         {
                             url = url + "&code=" + authorizationCode;
                         }
-                    }
-                    else
-                    {
-                        url = url.Replace("{code}", authorizationCode);
                     }
                 }
             }
@@ -101,7 +108,12 @@ namespace DotNet.Util
             if (!url.IsNullOrEmpty())
             {
                 url = GetUserParameter(url);
-                if (isUrl && url.IndexOf("HTTP://", StringComparison.OrdinalIgnoreCase) < 0)
+                // 修复 R18：原实现只判断 "http://"，https 地址会被误当相对路径拼上 WebHost 前缀
+                //（变成 http://hosthttps://xxx），协议相对地址 "//host/..." 同样应视为绝对地址
+                if (isUrl
+                    && url.IndexOf("http://", StringComparison.OrdinalIgnoreCase) < 0
+                    && url.IndexOf("https://", StringComparison.OrdinalIgnoreCase) < 0
+                    && !url.StartsWith("//", StringComparison.Ordinal))
                 {
                     url = BaseSystemInfo.WebHost + url;
                 }

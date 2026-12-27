@@ -401,13 +401,14 @@ namespace DotNet.Util
                             {
                                 dataRow.CreateCell(i).SetCellValue(field.Key);
                             }
-                            i++;
                         }
                         catch (Exception ex)
                         {
                             LogUtil.WriteException(ex, "fieldList != null");
-                            continue;
                         }
+                        // 修复 R18：原实现 i++ 写在 try 内且 catch 里 continue，出异常时列号不前进，
+                        // 后续所有字段都写进同一列（列整体左移并互相覆盖）；改为无论成败都推进列号。
+                        i++;
                     }
                 }
 

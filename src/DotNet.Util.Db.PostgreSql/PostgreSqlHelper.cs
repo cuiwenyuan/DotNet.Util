@@ -305,6 +305,17 @@ namespace DotNet.Util
 		}
         #endregion
 
+        #region public override string PlusSign() 获得Sql字符串相加符号
+        /// <summary>
+        ///  获得Sql字符串相加符号（PostgreSQL 字符串拼接用 ||）
+        /// </summary>
+        /// <returns>字符加</returns>
+        public override string PlusSign()
+        {
+            return " || ";
+        }
+        #endregion
+
         #region string PlusSign(params string[] values) 获得Sql字符串相加符号
         /// <summary>
         ///  获得Sql字符串相加符号
@@ -313,15 +324,12 @@ namespace DotNet.Util
         /// <returns>字符加</returns>
         public override string PlusSign(params string[] values)
         {
-            string returnValue = string.Empty;
-            returnValue = " CONCAT(";
-            for (int i = 0; i < values.Length; i++)
+            // 修复 R18：values 为空时会算出 " CONCAT)" 非法 SQL、values 为 null 时抛 NRE
+            if (values == null || values.Length == 0)
             {
-                returnValue += values[i] + " ,";
+                return PlusSign();
             }
-            returnValue = returnValue.Substring(0, returnValue.Length - 2);
-            returnValue += ")";
-            return returnValue;
+            return " CONCAT(" + string.Join(" ,", values) + ")";
         }
         #endregion
     }

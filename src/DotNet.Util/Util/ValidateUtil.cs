@@ -503,25 +503,30 @@ namespace DotNet.Util
         /// <returns></returns>
         public static bool IsTelephone(string telephone)
         {
-            var result = true;
-            //修正：原实现条件写反（IsNullOrEmpty 时反而执行校验），导致永远返回 true
-            if (!telephone.IsNullOrEmpty())
+            // 修复 R18：原实现 result 初值为 true，null/空串直接返回 true（空值被当成合法电话）；
+            // 且纯 "-" 也通过。与其他校验方法一致：空值返回 false，且至少要有一位数字。
+            if (telephone.IsNullOrEmpty())
             {
-                foreach (var t in telephone)
-                {
-                    //修正：char.Equals(string) 恒为 false，需改为字符直接比较
-                    if (t == '-' || (t >= '0' && t <= '9'))
-                    {
-                        result = true;
-                    }
-                    else
-                    {
-                        result = false;
-                        break;
-                    }
-                }
+                return false;
             }
-            return result;
+            var result = true;
+            var hasDigit = false;
+            foreach (var t in telephone)
+            {
+                //修正：char.Equals(string) 恒为 false，需改为字符直接比较
+                if (t == '-')
+                {
+                    continue;
+                }
+                if (t >= '0' && t <= '9')
+                {
+                    hasDigit = true;
+                    continue;
+                }
+                result = false;
+                break;
+            }
+            return result && hasDigit;
         }
 
         /// <summary>
@@ -574,32 +579,34 @@ namespace DotNet.Util
         /// <returns>检查通过</returns>
         public static bool CheckPasswordStrength(string password, string userName = null)
         {
-            var result = true;
-            if (!password.IsNullOrEmpty())
+            // 修复 R18：原实现空密码直接返回 true（result 初值 true，if 块被跳过），
+            // 与 Validation.CheckPasswordStrength 的空值语义相反；空值应视为不通过。
+            if (password.IsNullOrEmpty())
             {
-
-                var isDigit = false;
-                var isLetter = false;
-                foreach (var t in password)
+                return false;
+            }
+            var result = true;
+            var isDigit = false;
+            var isLetter = false;
+            foreach (var t in password)
+            {
+                if (!isDigit)
                 {
-                    if (!isDigit)
-                    {
-                        isDigit = char.IsDigit(t);
-                    }
-
-                    if (!isLetter)
-                    {
-                        isLetter = char.IsLetter(t);
-                    }
+                    isDigit = char.IsDigit(t);
                 }
 
-                //修复：原代码中“包含123”的判断会被下面的赋值覆盖（死代码），需要合并进最终结果
-                result = isDigit && isLetter && password.IndexOf("123", StringComparison.OrdinalIgnoreCase) < 0;
-                // 密码至少为8位，为数字加字母
-                if (password.Length < 8)
+                if (!isLetter)
                 {
-                    result = false;
+                    isLetter = char.IsLetter(t);
                 }
+            }
+
+            //修复：原代码中“包含123”的判断会被下面的赋值覆盖（死代码），需要合并进最终结果
+            result = isDigit && isLetter && password.IndexOf("123", StringComparison.OrdinalIgnoreCase) < 0;
+            // 密码至少为8位，为数字加字母
+            if (password.Length < 8)
+            {
+                result = false;
             }
 
             return result;

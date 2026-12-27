@@ -1348,7 +1348,12 @@ namespace DotNet.Util
                 xmlElement.SetAttribute("value", keyValue);
                 var selectPathRoot = "//appSettings";
                 var xmlNode = xmlDocument.SelectSingleNode(selectPathRoot);
-                xmlNode?.AppendChild(xmlElement);
+                if (xmlNode != null)
+                {
+                    xmlNode.AppendChild(xmlElement);
+                    // 修复 R18：新增节点后未置 result = true，调用方会误以为设置失败
+                    result = true;
+                }
             }
             return result;
         }

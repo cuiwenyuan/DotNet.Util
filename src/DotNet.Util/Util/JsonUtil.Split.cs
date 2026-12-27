@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace DotNet.Util
@@ -117,13 +118,19 @@ namespace DotNet.Util
                             }
                             if (cs.SetDicValue)//设置键值对。
                             {
-                                if (!key.IsNullOrEmpty() && !dic.ContainsKey(key))
+                                var dicKey = UnescapeJsonString(key);
+                                if (!dicKey.IsNullOrEmpty() && !dic.ContainsKey(dicKey))
                                 {
                                     var text = value.ToString();
+                                    // 修复 R18：带引号的字符串值按 JSON 规则还原转义序列（\n、\t、\"、\uXXXX 等）
+                                    if (valueWasQuoted)
+                                    {
+                                        text = UnescapeJsonString(text);
+                                    }
                                     // 仅未加引号的字面量 null 视为空值；带引号的 "null" 保留为字符串
                                     var trimmed = text.Trim();
                                     var isNull = !valueWasQuoted && trimmed.Length == 4 && trimmed == "null";
-                                    dic.Add(key, isNull ? string.Empty : text);
+                                    dic.Add(dicKey, isNull ? string.Empty : text);
                                 }
                                 cs.SetDicValue = false;
                                 key = string.Empty;
@@ -159,6 +166,70 @@ namespace DotNet.Util
                 }
                 return result;
             }
+
+            /// <summary>
+            /// 还原 JSON 字符串中的转义序列（\" \\ \/ \b \f \n \r \t \uXXXX）。
+            /// 修复 R18：解析阶段改为保留反斜杠原样，此处统一还原；无法识别的转义按原样保留。
+            /// </summary>
+            private static string UnescapeJsonString(string value)
+            {
+                if (value.IsNullOrEmpty() || value.IndexOf('\\') < 0)
+                {
+                    return value;
+                }
+                var sb = PoolUtil.StringBuilder.Get();
+                for (var i = 0; i < value.Length; i++)
+                {
+                    var c = value[i];
+                    if (c != '\\' || i + 1 >= value.Length)
+                    {
+                        sb.Append(c);
+                        continue;
+                    }
+                    var next = value[++i];
+                    switch (next)
+                    {
+                        case '"':
+                        case '\\':
+                        case '/':
+                            sb.Append(next);
+                            break;
+                        case 'b':
+                            sb.Append('\b');
+                            break;
+                        case 'f':
+                            sb.Append('\f');
+                            break;
+                        case 'n':
+                            sb.Append('\n');
+                            break;
+                        case 'r':
+                            sb.Append('\r');
+                            break;
+                        case 't':
+                            sb.Append('\t');
+                            break;
+                        case 'u':
+                            if (i + 4 < value.Length
+                                && ushort.TryParse(value.Substring(i + 1, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var code))
+                            {
+                                sb.Append((char)code);
+                                i += 4;
+                            }
+                            else
+                            {
+                                sb.Append('\\').Append('u');
+                            }
+                            break;
+                        default:
+                            // 未知转义保持原样（含反斜杠）
+                            sb.Append('\\').Append(next);
+                            break;
+                    }
+                }
+                return sb.Return();
+            }
+
             /// <summary>
             /// 获取值的长度（当Json值嵌套以"{"或"["开头时）
             /// </summary>
@@ -429,8 +500,10 @@ namespace DotNet.Util
                             }
                             else
                             {
+                                // 修复 R18：原实现在此 return true（把反斜杠当关键符号吞掉），
+                                // 导致 "\n" 只剩 "n"、"\u4e2d" 只剩 "u4e2d"，JSON 转义全部被破坏。
+                                // 现在保留反斜杠原样进入值，最后由 UnescapeJsonString 统一还原转义。
                                 cs.EscapeChar = true;
-                                return true;
                             }
                         }
                         else

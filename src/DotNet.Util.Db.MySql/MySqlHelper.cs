@@ -302,6 +302,11 @@ namespace DotNet.Util
         /// <returns>字符加</returns>
         public override string PlusSign(params string[] values)
         {
+            // 修复 R18：values 为空时会算出 " CONCAT)" 非法 SQL、values 为 null 时抛 NRE
+            if (values == null || values.Length == 0)
+            {
+                return PlusSign();
+            }
             var returnValue = " CONCAT(";
             for (var i = 0; i < values.Length; i++)
             {

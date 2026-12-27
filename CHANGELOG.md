@@ -122,6 +122,16 @@ The format is based on "Keep a Changelog" and follows Semantic Versioning.
   - `Db/Expression/ReflectionUtil.ReplaceDataTableColumnType<OldType, NewType>` 新列类型原硬编码 `typeof(byte[])`（与 `NewType` 不符，传 `string` 等类型写入时抛 `ArgumentException`），改为按 `NewType` 推导（可空类型取底层类型）。
   - `StringUtil` 空值健壮性：`ConvertToCamel`（原对 `null` 调 `.Length` 抛 NRE）、`StringToUnicode`、`BytesToHexString`、`SplitMobile`、`IsAllEnglishLetterUpperCase`/`LowerCase` 补空值返回。
   - 新增 `Round17FixTests`（9 例，net8.0 9/9、net48 9/9；含 `EncodingUtil.Detect` 触发越界的数据、`MailUtil.SplitMailAddresses` 反射用例、`gb2312`/`GBK` 编码获取与 Base64 往返、`CsvUtil` 多表导出等）。
+- **第 18 轮复查修复**：
+  - `BaseEntity.GetLength(string, string)`（`IsValid` 的 `[StringLength]` 校验路径）原直接用 `Encoding.GetEncoding("gb2312")`：.NET Core/5+ 未注册 `CodePagesEncodingProvider` 时抛 `ArgumentException`（“is not a supported encoding name”），导致带 `[StringLength]` 的实体在 net6/8/10 下每次 `IsValid` 都崩溃；现改为 `EncodingUtil.GetEncoding`（按需注册后重试），net4x 行为不变。
+  - `BaseUserInfo.GetUrl` 原只判断 `"http://"`，`https://` 开头的绝对地址会被误拼上 `BaseSystemInfo.WebHost`；现同时识别 `http://` / `https://` / 协议相对 `//`。`GetUserParameter` 判断“URL 是否已带 code 参数”原用 `url.IndexOf("code")` 全串子串匹配，路径中含 `code`（如 `/decode`、`/barcode`）时授权码被静默丢弃，现只认 `{code}` 占位符或 `code=` 查询参数（`?code=` / `&code=` / 开头 `code=`），已有 `code=` 参数不重复追加。
+  - 数据库 `PlusSign`：`SqLiteHelper` 原返回 SQLite 并不支持的 `CONCAT(...)`，现改为 `||` 拼接；`SqLiteHelper` / `PostgreSqlHelper` / `MySqlHelper` 的 `PlusSign(params string[])` 传 `null` 或空数组时原先得到 `" CONCAT)"` 非法 SQL 或抛 `NullReferenceException`，现回退基类 `PlusSign()`（SQLite/PostgreSQL 为 `" || "`，MySQL 为 `" + "`）。
+  - `Utils.CutString`（仅 net4x 编译）传 `null` 原抛 `NullReferenceException`，改为返回 `string.Empty`。
+  - `ValidateUtil.IsTelephone`：`null`/空串/纯 `-` 原返回 `true`，现要求非空、仅含数字与 `-` 且至少一位数字；`ValidateUtil.CheckPasswordStrength` 空密码（`null`/`""`）原返回 `true`，现返回 `false`（其余规则“至少 8 位、含数字与字母、不含 123”保持不变）。
+  - `JsonUtil` 的 `JsonSplit.Split` 原在识别到 `\` 转义符时直接 `return true` 把反斜杠丢弃，导致 `"\n"` 被解析成 `"n"`、`"\u4e2d\u6587"` 变成 `u4e2d\u6587`、`"\"` 等所有 JSON 转义全部损坏；现保留反斜杠并对键与带引号值统一按 JSON 规范反转义（`\" \\ \/ \b \f \n \r \t \uXXXX`，未知转义保留 `\x` 原样）。
+  - `UserConfigUtil.SetValue(..., checkExists: true)` 在节点缺失时新建 `<add>` 节点后仍返回 `false`，现仅真正新增成功才返回 `true`。
+  - `ExcelUtil`：`ExcelToDataTable` 表头为空改用 `Columns{i}`，表头重名时自动追加递增序号（`金额`、`金额1`…）不再抛 `DuplicateNameException`；`ExcelRowToEntity` 键形如 `"Sub."`（拆分后不足两段）原抛 `IndexOutOfRangeException`，现跳过该键；`ExcelToXlsxByNpoi` 带 `fieldList` 分支中异常 `continue` 导致列号不前进、后续列整体错位覆盖，现无论成败均推进列号。
+  - 新增 `Round18FixTests`（13 例，net8.0 12/12、net48 13/13；`Utils.CutString` 用例仅 net4x 编译）。
 
 ## [1.2.2026.918] - 2026-09-18
 

@@ -288,6 +288,17 @@ namespace DotNet.Util
         }
         #endregion
 
+        #region public override string PlusSign() 获得Sql字符串相加符号
+        /// <summary>
+        ///  获得Sql字符串相加符号（SQLite 字符串拼接用 ||）
+        /// </summary>
+        /// <returns>字符加</returns>
+        public override string PlusSign()
+        {
+            return " || ";
+        }
+        #endregion
+
         #region string PlusSign(params string[] values) 获得Sql字符串相加符号
         /// <summary>
         ///  获得Sql字符串相加符号
@@ -296,15 +307,22 @@ namespace DotNet.Util
         /// <returns>字符加</returns>
         public override string PlusSign(params string[] values)
         {
-            var returnValue = string.Empty;
-            returnValue = " CONCAT(";
+            // 修复 R18：原实现返回 CONCAT(a ,b)，但 SQLite 没有 CONCAT 函数（应使用 || 连接）；
+            // 且 values 为空时会算出 " CONCAT)" 这种非法 SQL、values 为 null 时抛 NRE。
+            if (values == null || values.Length == 0)
+            {
+                return PlusSign();
+            }
+            var sb = PoolUtil.StringBuilder.Get();
             for (var i = 0; i < values.Length; i++)
             {
-                returnValue += values[i] + " ,";
+                if (i > 0)
+                {
+                    sb.Append(" || ");
+                }
+                sb.Append(values[i]);
             }
-            returnValue = returnValue.Substring(0, returnValue.Length - 2);
-            returnValue += ")";
-            return returnValue;
+            return sb.Return();
         }
         #endregion
     }

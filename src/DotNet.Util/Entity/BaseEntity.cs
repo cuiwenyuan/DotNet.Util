@@ -423,7 +423,10 @@ namespace DotNet.Model
         private int GetLength(string text, string encoding = "gb2312")
         {
             // 修复 P-12：编码按名缓存；encoding 为 null 时 GetEncoding 同样抛 ArgumentNullException，与原实现一致
-            return EncodingCache.GetOrAdd(encoding, Encoding.GetEncoding).GetBytes(text).Length;
+            // 修复 R18：.NET Core/5+ 未注册 CodePagesEncodingProvider 时 Encoding.GetEncoding("gb2312") 抛 ArgumentException，
+            // 导致 IsValid 对任何带 [StringLength] 的实体直接崩溃（测试工程里是手动注册 provider 才绕过的）。
+            // 改用 EncodingUtil.GetEncoding：按需注册 CodePages 提供程序后重试。
+            return EncodingCache.GetOrAdd(encoding, EncodingUtil.GetEncoding).GetBytes(text).Length;
         }
 
         #endregion

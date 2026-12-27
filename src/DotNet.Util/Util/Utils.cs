@@ -215,6 +215,11 @@ namespace DotNet.Util
         /// <returns>子字符串</returns>
         public static string CutString(string str, int startIndex, int length)
         {
+            // 修复 R18：str 为 null 时下面 str.Length 抛 NRE（同类截取方法均返回空串）
+            if (str == null)
+            {
+                return string.Empty;
+            }
             if (startIndex >= 0)
             {
                 if (length < 0)
