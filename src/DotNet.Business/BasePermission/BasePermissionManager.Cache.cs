@@ -39,8 +39,10 @@ namespace DotNet.Business
         {
             var result = false;
             var hashId = "User:IsAuthorized:" + userId;
-            var key = systemCode + ":" + permissionCode;
-            result = CacheUtil.Cache(key, () => new BasePermissionManager().IsAuthorized(systemCode, userId, permissionCode), true);
+            // 修复：原实现只把 systemCode:permissionCode 作为缓存键（hashId 计算后未使用），
+            // 不同用户的授权结果共用同一个键，先查询的用户会污染其他用户的判断结果；现将 userId 并入键。
+            var key = hashId + ":" + systemCode + ":" + permissionCode;
+            result = CacheUtil.Cache(key, () => new BasePermissionManager().IsAuthorized(permissionCode, userId, systemCode), true);
             return result;
         }
 

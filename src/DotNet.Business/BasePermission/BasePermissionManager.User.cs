@@ -234,6 +234,9 @@ namespace DotNet.Business
 
             #endregion
 
+            // 修复：授权后清理该用户的操作权限缓存（P.<systemCode>.<userId> 现使用 1 天 TTL）
+            RemoveUserPermissionCache(systemCode, userId);
+
             return result;
         }
         #endregion
@@ -385,6 +388,9 @@ namespace DotNet.Business
                 #endregion
             }
 
+            // 修复：撤权后清理该用户的操作权限缓存
+            RemoveUserPermissionCache(systemCode, userId);
+
             return result;
         }
         #endregion
@@ -497,6 +503,9 @@ namespace DotNet.Business
                 new KeyValuePair<string, object>(BasePermissionEntity.FieldResourceId, userId)
             };
             result = Delete(parameters);
+
+            // 修复：清空用户全部权限后清理该用户的操作权限缓存
+            RemoveUserPermissionCache(systemCode, userId);
 
             return result;
         }

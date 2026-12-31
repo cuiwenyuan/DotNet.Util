@@ -52,8 +52,10 @@ namespace DotNet.Business
 
             if (!id.IsNullOrEmpty())
             {
+                // 修复：原实现 Cache 未命中时回调里又调用 GetCacheByKey(key)（即再次读同一个缓存键），
+                // 永远返回 null，缓存永远不会被数据库结果填充；现改为按 UserId 查询数据库（与 SetCache 的键语义一致）。
                 var key = "UserLogon:" + id;
-                result = CacheUtil.Cache(key, () => GetCacheByKey(key), true);
+                result = CacheUtil.Cache(key, () => new BaseUserLogonManager().GetEntityByUserId(id), true);
             }
 
             return result;

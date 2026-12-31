@@ -811,7 +811,13 @@ namespace DotNet.Business
             var cacheKey = "Dt.BaseOrganization";
             var cacheKeyTree = "Dt.BaseOrganizationTree";
             CacheUtil.Remove(cacheKeyTree);
-            result = CacheUtil.Remove(cacheKey);
+            // 修复：原 override 未调用基类 RemoveCache()，GetDataTable 按公司缓存的
+            // "Dt.<表名>.<companyId>.<0|1>" 键在组织机构变更后不会失效；这里补上基类清理（含 "Dt.<表名>"）。
+            result = base.RemoveCache();
+            if (CacheUtil.Remove(cacheKey))
+            {
+                result = true;
+            }
             return result;
         }
         #endregion

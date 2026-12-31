@@ -104,8 +104,6 @@ namespace DotNet.Business
                 //    key = "User:ByCompanyCode:ByCode" + companyCode + ":" + entity.Code;
                 //    CacheUtil.Set<string>(key, entity.Id.ToString());
                 //}
-
-                Console.WriteLine(entity.Id + " : " + entity.RealName);
             }
         }
 
@@ -257,75 +255,13 @@ namespace DotNet.Business
         /// <param name="score"></param>
         public static void CachePreheatingSpelling(BaseUserEntity userEntity, double score = 0)
         {
-            // 读取到的数据直接强制设置到缓存里
-            var id = userEntity.Id;
-            // 2016-01-06 吉日嘎拉 网点编号不能大小写转换，否则查询就乱套了，不能改变原样
-            var code = userEntity.Code;
-            var realName = userEntity.RealName;
-            //string simpleSpelling = userEntity.SimpleSpelling.ToLowerInvariant();
-            var simpleSpelling = userEntity.SimpleSpelling;
-            if (!simpleSpelling.IsNullOrEmpty())
+            // 修复（缓存性能）：原实现外层三段循环里仅拼接从未使用的 key（Substring + ToLowerInvariant，每次更新用户产生 O(n²) 字符串垃圾），
+            // 实际写入缓存/Redis 的语句全部被注释，最后还向控制台输出；对缓存没有任何效果。
+            // 保留方法签名兼容外部调用，不再做无意义的字符串分配与 Console 阻塞输出。
+            if (userEntity == null)
             {
-                simpleSpelling = simpleSpelling.ToLowerInvariant();
+                return;
             }
-
-            var user = id + ";" + code + ";" + realName;
-
-            if (userEntity.Enabled == 0)
-            {
-                // user += " 失效";
-            }
-
-
-            var key = string.Empty;
-
-            code = code.Replace(" ", "");
-
-            // 01：按网点进行缓存
-            var companyId = userEntity.CompanyId;
-            if (companyId > 0)
-            {
-                for (var i = 1; i <= code.Length; i++)
-                {
-                    // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "User:CompanyId:" + companyId + ":" + code.Substring(0, i).ToLowerInvariant();
-                    //redisClient.AddItemToSortedSet(key, user, score);
-                    //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
-                }
-                for (var i = 1; i <= realName.Length; i++)
-                {
-                    key = "User:CompanyId:" + companyId + ":" + realName.Substring(0, i).ToLowerInvariant();
-                    //redisClient.AddItemToSortedSet(key, user, score);
-                    //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
-                }
-                for (var i = 1; i <= simpleSpelling.Length; i++)
-                {
-                    key = "User:CompanyId:" + companyId + ":" + simpleSpelling.Substring(0, i);
-                    //redisClient.AddItemToSortedSet(key, user, score);
-                    //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
-                }
-            }
-
-            // 02：按用户编号进行缓存
-            if (!code.Trim().IsNullOrEmpty())
-            {
-                for (var i = 6; i <= code.Length; i++)
-                {
-                    // 2016-01-06 吉日嘎拉 这里需要小写，提高效率，提高有善度
-                    key = "User:CodeOrRealName:" + code.Substring(0, i).ToLowerInvariant();
-                    //redisClient.AddItemToSortedSet(key, user, score);
-                    //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
-                }
-            }
-            if (!realName.Trim().IsNullOrEmpty())
-            {
-                key = "User:CodeOrRealName:" + realName.ToLowerInvariant();
-                //redisClient.AddItemToSortedSet(key, user, score);
-                //redisClient.ExpireEntryAt(key, DateTime.Now.AddDays(15));
-            }
-
-            // 输出到屏幕看看运行效果如何？心里有个数
-            Console.WriteLine(score + " " + user);
         }
 
         #region public static int RefreshCache(string userId)

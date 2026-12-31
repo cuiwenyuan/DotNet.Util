@@ -495,48 +495,35 @@ public partial class BasePage : System.Web.UI.Page
     /// <summary>
     /// 清除服务器用户权限缓存
     /// </summary>
-    protected void ClearPermissionCache()
-    {
-        lock (_permissionClearLock)
+        protected void ClearPermissionCache()
         {
-            // 清除模块菜单权限
-            var cacheKey = string.Empty;
-            // 获取所有用户的主键数组
-            var userManager = new BaseUserManager();
-            var userIds = userManager.GetIds();
-            foreach (var userId in userIds)
+            lock (_permissionClearLock)
             {
-                //清除Menu菜单缓存
-                cacheKey = "M" + userId;
-                if (HttpRuntime.Cache[cacheKey] != null)
+                // 修复：原实现先 GetIds() 把整张用户表读出来，再逐个用户删 "M<userId>"/"P<userId>" 旧键，
+                // 而当前权限/菜单缓存键已改为 "P.<systemCode>.<userId>"、"Permission:<systemCode>:User|Role:<id>" 等，
+                // 旧键早已不存在 → 全表扫描白做、真正的权限缓存也没清掉。改为按前缀正则直接清理。
+                CacheUtil.RemoveByRegex("^M\\d+$");
+                CacheUtil.RemoveByRegex("^P\\d+$");
+                CacheUtil.RemoveByRegex("^P\\.");
+                CacheUtil.RemoveByRegex("^Permission:");
+                if (HttpRuntime.Cache[BaseModuleEntity.CurrentTableName] != null)
                 {
-                    HttpRuntime.Cache.Remove(cacheKey);
+                    HttpRuntime.Cache.Remove(BaseModuleEntity.CurrentTableName);
                 }
-                // 清除Permission操作权限
-                cacheKey = "P" + userId;
-                if (HttpRuntime.Cache[cacheKey] != null)
+                if (HttpRuntime.Cache[BaseOrganizationEntity.CurrentTableName] != null)
                 {
-                    HttpRuntime.Cache.Remove(cacheKey);
+                    HttpRuntime.Cache.Remove(BaseOrganizationEntity.CurrentTableName);
                 }
-            }
-            if (HttpRuntime.Cache[BaseModuleEntity.CurrentTableName] != null)
-            {
-                HttpRuntime.Cache.Remove(BaseModuleEntity.CurrentTableName);
-            }
-            if (HttpRuntime.Cache[BaseOrganizationEntity.CurrentTableName] != null)
-            {
-                HttpRuntime.Cache.Remove(BaseOrganizationEntity.CurrentTableName);
-            }
-            if (HttpRuntime.Cache[BaseRoleEntity.CurrentTableName] != null)
-            {
-                HttpRuntime.Cache.Remove(BaseRoleEntity.CurrentTableName);
-            }
-            if (HttpRuntime.Cache[BaseUserEntity.CurrentTableName] != null)
-            {
-                HttpRuntime.Cache.Remove(BaseUserEntity.CurrentTableName);
+                if (HttpRuntime.Cache[BaseRoleEntity.CurrentTableName] != null)
+                {
+                    HttpRuntime.Cache.Remove(BaseRoleEntity.CurrentTableName);
+                }
+                if (HttpRuntime.Cache[BaseUserEntity.CurrentTableName] != null)
+                {
+                    HttpRuntime.Cache.Remove(BaseUserEntity.CurrentTableName);
+                }
             }
         }
-    }
     #endregion
 
 

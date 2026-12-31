@@ -39,20 +39,32 @@ namespace DotNet.Business
         /// <returns>权限数组</returns>
         public static string[] GetPermissionIdsByCache(string systemCode, string[] roleIds)
         {
-            string[] result = null;
+            if (roleIds == null || roleIds.Length == 0)
+            {
+                return new string[0];
+            }
 
-            var key = string.Empty;
-            var roleId = string.Empty;
+            // 修复：原实现声明 roleId 后从未赋值，缓存键恒为 "Permission:<systemCode>:Role:"，
+            // 所有角色组合共用同一个缓存键（先算出来的角色权限集会被返回给任意其他角色组合），
+            // 且 ResetPermissionByCache 按具体角色键删除时也删不到。现将去重排序后的角色编号并入缓存键。
+            var sortedRoleIds = roleIds.Where(id => !id.IsNullOrEmpty()).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray();
+            if (sortedRoleIds.Length == 0)
+            {
+                return new string[0];
+            }
+            var key = "Permission:" + systemCode + ":Role:" + string.Join(",", sortedRoleIds);
 
             string[] permissionIds = null;
-
-            key = "Permission:" + systemCode + ":Role:" + roleId;
             var hs = new HashSet<string>();
-            result = CacheUtil.Cache(key, () =>
+            return CacheUtil.Cache(key, () =>
             {
-                for (var i = 0; i < roleIds.Length; i++)
+                for (var i = 0; i < sortedRoleIds.Length; i++)
                 {
-                    permissionIds = new BasePermissionManager().GetPermissionIds(systemCode, roleIds[i], "Role");
+                    permissionIds = new BasePermissionManager().GetPermissionIds(systemCode, sortedRoleIds[i], "Role");
+                    if (permissionIds == null)
+                    {
+                        continue;
+                    }
                     foreach (var permissionId in permissionIds)
                     {
                         hs.Add(permissionId);
@@ -61,8 +73,6 @@ namespace DotNet.Business
 
                 return hs.ToArray();
             }, true);
-
-            return result;
         }
 
         #endregion
@@ -164,6 +174,9 @@ namespace DotNet.Business
             new BaseChangeLogManager(UserInfo).Add(baseChangeLogEntity, true, false);
 
             #endregion
+
+            // 修复：角色授权后清理该子系统下所有用户的操作权限缓存与角色权限缓存
+            RemoveRolePermissionCache(systemCode);
 
             return result;
         }
@@ -290,6 +303,10 @@ namespace DotNet.Business
 
                 #endregion
             }
+
+            // 修复：角色撤权后清理该子系统下所有用户的操作权限缓存与角色权限缓存
+            RemoveRolePermissionCache(systemCode);
+
             return result;
         }
         #endregion
@@ -378,7 +395,10 @@ namespace DotNet.Business
                 new KeyValuePair<string, object>(BasePermissionEntity.FieldEnabled, 0),
                 new KeyValuePair<string, object>(BasePermissionEntity.FieldDeleted, 1)
             };
-            return Update(whereParameters, parameters);
+            var result = Update(whereParameters, parameters);
+            // 修复：撤销角色全部权限后清理该子系统下所有用户的操作权限缓存与角色权限缓存
+            RemoveRolePermissionCache(systemCode);
+            return result;
         }
         #endregion
 
@@ -429,6 +449,9 @@ namespace DotNet.Business
                 StatusCode = Status.NotFound.ToString();
                 StatusMessage = Status.NotFound.ToDescription();
             }
+
+            // 修复：复制权限后清理目标用户的操作权限缓存
+            RemoveUserPermissionCache(systemCode, targetUserId.ToString());
 
             return result;
         }

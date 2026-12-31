@@ -193,38 +193,31 @@ namespace DotNet.Util
         private static T MemoryCache<T>(string cacheKey, Func<T> proc, bool isFromCache = true, bool refreshCache = false, TimeSpan cacheTime = default(TimeSpan))
         {
             T result;
-            if (isFromCache)
+            // 修复：原实现先 MemoryUtil.Get 判空、再 MemoryUtil.Get 取值，命中路径重复读取两次；
+            // 类型不匹配时强转抛 InvalidCastException 被 catch 后每次都重新执行 proc 并刷异常日志（且不修正缓存）。
+            // 现单次读取 + 类型判断，类型不匹配视为脏缓存删除后重算。
+            var cached = MemoryUtil.Get(cacheKey);
+            if (cached != null) //判断是否有缓存
             {
-                //缓存
-                if (MemoryUtil.Get(cacheKey) != null) //判断是否有缓存
+                //已经缓存
+                if (refreshCache)//是否强制刷新缓存
                 {
-                    //已经缓存
-                    if (refreshCache)//是否强制刷新缓存
+                    //强制刷新
+                    result = proc();
+                    if (result != null)
                     {
-                        //强制刷新
-                        result = proc();
-                        if (result != null)
-                        {
-                            MemoryUtil.Set(cacheKey, result, cacheTime);
-                        }
+                        MemoryUtil.Set(cacheKey, result, cacheTime);
                     }
-                    else
-                    {
-                        //不强制刷新
-                        try
-                        {
-                            result = (T)MemoryUtil.Get(cacheKey);
-                        }
-                        catch (Exception ex)
-                        {
-                            result = proc();
-                            LogUtil.WriteException(ex);
-                        }
-                    }
+                }
+                else if (cached is T typed)
+                {
+                    //不强制刷新
+                    result = typed;
                 }
                 else
                 {
-                    //未缓存
+                    //类型不匹配的脏缓存：删除后按未命中重新计算，避免后续每次调用都走异常分支重复查库
+                    MemoryUtil.Remove(cacheKey);
                     result = proc();
                     if (result != null)
                     {
@@ -234,7 +227,12 @@ namespace DotNet.Util
             }
             else
             {
+                //未缓存
                 result = proc();
+                if (result != null)
+                {
+                    MemoryUtil.Set(cacheKey, result, cacheTime);
+                }
             }
             return result;
         }
@@ -259,8 +257,10 @@ namespace DotNet.Util
             T result;
             if (isFromCache)
             {
-                //缓存
-                if (RedisUtil.Get<T>(cacheKey) != null) //判断是否有缓存
+                // 修复：原实现先 RedisUtil.Get<T> 判空、再 RedisUtil.Get<T> 取值，命中路径每次要走两次 Redis 网络往返；
+                // 现改为单次读取，缓存命中直接返回（Redis 场景下命中延迟约减半）。
+                var cached = RedisUtil.Get<T>(cacheKey);
+                if (cached != null) //判断是否有缓存
                 {
                     //已经缓存
                     if (refreshCache)//是否强制刷新缓存
@@ -275,15 +275,7 @@ namespace DotNet.Util
                     else
                     {
                         //不强制刷新
-                        try
-                        {
-                            result = (T)RedisUtil.Get<T>(cacheKey);
-                        }
-                        catch (Exception ex)
-                        {
-                            result = proc();
-                            LogUtil.WriteException(ex);
-                        }
+                        result = cached;
                     }
                 }
                 else

@@ -152,11 +152,13 @@ namespace DotNet.Util
             {
                 return;
             }
-            //修复：先收集匹配的键，再批量 Remove(string[]) 一次删除，避免逐 key 多次往返
+            //修复：先收集匹配的键，再批量 Remove(string[]) 一次删除，避免逐 key 多次往返；
+            //并只编译一次正则（原实现每个 key 都调用带超时的静态 Regex.IsMatch）
+            var regex = new System.Text.RegularExpressions.Regex(pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             var matchedKeys = new List<string>();
             foreach (var key in keys)
             {
-                if (key != null && System.Text.RegularExpressions.Regex.IsMatch(key, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
+                if (key != null && regex.IsMatch(key))
                 {
                     matchedKeys.Add(key);
                 }

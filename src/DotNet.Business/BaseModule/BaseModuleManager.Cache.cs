@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace DotNet.Business
 {
@@ -36,18 +37,43 @@ namespace DotNet.Business
         /// <returns></returns>
         public override bool RemoveCache()
         {
-            var result = false;
+            // 修复：原实现只删 "Dt.<表名>" 与（UserInfo 非空时）"Dt.<sys>.ModuleTree"，
+            // 而模块列表缓存键是 "List.<sys>.<模块表名>"、模块树缓存键是 "Dt.<模块表名>Tree.<isMenu>"，
+            // 基类按公司缓存的 "Dt.<表名>.<companyId>.<0|1>" 也未清理，模块变更后最长 1 天仍读旧数据。
+            var result = base.RemoveCache();
+
             var cacheKey = "Dt." + CurrentTableName;
-            var cacheKeyTree = "Dt." + CurrentTableName;
-            if (UserInfo != null)
+            if (CacheUtil.Remove(cacheKey))
             {
-                //cacheKey += "." + UserInfo.CompanyId;
-                cacheKeyTree = "Dt." + UserInfo.SystemCode + ".ModuleTree";
+                result = true;
             }
 
-            CacheUtil.Remove(cacheKeyTree);
-            result = CacheUtil.Remove(cacheKey);
+            var effectiveSystemCode = UserInfo != null ? UserInfo.SystemCode : null;
+            if (string.IsNullOrEmpty(effectiveSystemCode))
+            {
+                effectiveSystemCode = BaseSystemInfo.SystemCode;
+            }
+            if (string.IsNullOrEmpty(effectiveSystemCode))
+            {
+                effectiveSystemCode = "Base";
+            }
+
+            // 兼容历史模块树缓存键
+            CacheUtil.Remove("Dt." + effectiveSystemCode + ".ModuleTree");
+
+            ClearModuleListCache("Base");
+            if (!string.Equals(effectiveSystemCode, "Base", StringComparison.OrdinalIgnoreCase))
+            {
+                ClearModuleListCache(effectiveSystemCode);
+            }
             return result;
+        }
+
+        private static void ClearModuleListCache(string systemCode)
+        {
+            var moduleTableName = GetModuleTableName(systemCode);
+            CacheUtil.Remove("List." + systemCode + "." + moduleTableName);
+            CacheUtil.RemoveByRegex("^Dt\\." + Regex.Escape(moduleTableName) + "Tree\\.");
         }
         #endregion
 

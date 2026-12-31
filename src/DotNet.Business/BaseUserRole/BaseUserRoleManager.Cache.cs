@@ -37,6 +37,9 @@ namespace DotNet.Business
         public override bool RemoveCache()
         {
             var result = false;
+            // 修复：原 override 未调用基类 RemoveCache()，GetDataTable 按公司缓存的
+            // "Dt.<CurrentTableName>.<companyId>.<0|1>" 键（无 systemCode 段）未被清理，写入后仍可能读到旧数据表。
+            base.RemoveCache();
             // 实例级 effSC（与读侧 B1/B3 同源）：UserInfo.SystemCode → BaseSystemInfo.SystemCode → "Base"
             var effectiveSystemCode = UserInfo != null ? UserInfo.SystemCode : null;
             if (string.IsNullOrEmpty(effectiveSystemCode))
@@ -47,6 +50,11 @@ namespace DotNet.Business
             {
                 effectiveSystemCode = "Base";
             }
+
+            // 修复：用户角色关系变更后，该子系统的用户权限列表缓存（P.<sys>.<userId>）与
+            // 用户角色编号数组缓存（Array<sys><userId><companyId>RoleIds，1 天 TTL）会过期不失效，这里一并清理。
+            CacheUtil.RemoveByRegex("^P\\." + Regex.Escape(effectiveSystemCode) + "\\.");
+            CacheUtil.RemoveByRegex("^Array" + Regex.Escape(effectiveSystemCode) + ".*RoleIds$");
 
             // 列表类缓存（跨子系统 + 全局，均清）
             var cacheKeyListBase = "List.Base.UserRole";

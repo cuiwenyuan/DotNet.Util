@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DotNet.Business
 {
@@ -74,16 +75,61 @@ namespace DotNet.Business
                 systemCode = BaseSystemInfo.SystemCode;
             }
             var cacheKey = "P." + systemCode + "." + userId;
-            List<BaseModuleEntity> ls = null;
-            // 这里是控制用户并发的，减少框架等重复读取数据库的效率问题
+            var cacheTime = TimeSpan.FromMilliseconds(86400000);
+
+            // 修复（缓存性能）：原实现在每次权限判断（含缓存命中）时都先抢占全局 static 锁，
+            // 全站所有页面的权限校验被串行化；且声明了 cacheTime 却未传给 CacheUtil.Cache，
+            // 实际落到默认 1 毫秒 TTL，导致权限列表几乎每次都要重新查询数据库。
+            // 现：命中路径完全无锁；未命中时加锁并二次检查，防止缓存击穿；显式传入 1 天 TTL。
+            var ls = MemoryUtil.Get(cacheKey) as List<BaseModuleEntity>;
+            if (ls != null)
+            {
+                return ls;
+            }
             lock (_permissionLock)
             {
-                var cacheTime = TimeSpan.FromMilliseconds(86400000);
-                ls = CacheUtil.Cache(cacheKey, () => GetPermissionListByUser(systemCode, userInfo.Id, companyId: userInfo.CompanyId, fromCache: true), true);
+                ls = MemoryUtil.Get(cacheKey) as List<BaseModuleEntity>;
+                if (ls != null)
+                {
+                    return ls;
+                }
+                // 修复：原实现 lambda 内用 userInfo.Id / userInfo.CompanyId，忽略传入的 userId 且 userInfo 为空时 NRE，
+                // 导致缓存键是 userId、实际数据却按 userInfo.Id 查询（张冠李戴）。
+                ls = CacheUtil.Cache(cacheKey, () => GetPermissionListByUser(systemCode, userId, companyId: userInfo?.CompanyId, fromCache: true), true, false, cacheTime);
             }
             return ls;
         }
         #endregion
+
+        /// <summary>
+        /// 清理指定用户的操作权限列表缓存（P.&lt;systemCode&gt;.&lt;userId&gt;）与用户权限主键缓存
+        /// </summary>
+        /// <param name="systemCode">系统编码</param>
+        /// <param name="userId">用户编号</param>
+        private static void RemoveUserPermissionCache(string systemCode, string userId)
+        {
+            if (!string.IsNullOrEmpty(systemCode) && !string.IsNullOrEmpty(userId))
+            {
+                CacheUtil.Remove("P." + systemCode + "." + userId);
+                CacheUtil.Remove("Permission:" + systemCode + ":User:" + userId);
+            }
+        }
+
+        /// <summary>
+        /// 清理指定子系统下所有用户的操作权限列表缓存与角色权限缓存
+        /// （角色授权/撤权会影响所有拥有该角色的用户）
+        /// </summary>
+        /// <param name="systemCode">系统编码</param>
+        private static void RemoveRolePermissionCache(string systemCode)
+        {
+            if (!string.IsNullOrEmpty(systemCode))
+            {
+                var escapedSystemCode = Regex.Escape(systemCode);
+                CacheUtil.RemoveByRegex("^P\\." + escapedSystemCode + "\\.");
+                CacheUtil.RemoveByRegex("^Permission:" + escapedSystemCode + ":Role:");
+                CacheUtil.RemoveByRegex("^Permission:" + escapedSystemCode + ":User:");
+            }
+        }
 
         #region 新增或激活 AddOrActive
         /// <summary>

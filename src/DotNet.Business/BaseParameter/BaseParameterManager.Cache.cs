@@ -3,6 +3,7 @@
 //-----------------------------------------------------------------
 
 using System;
+using System.Text.RegularExpressions;
 
 namespace DotNet.Business
 {
@@ -32,17 +33,18 @@ namespace DotNet.Business
         /// <returns></returns>
         public override bool RemoveCache()
         {
-            var result = false;
+            // 修复：原 override 未调用基类 RemoveCache()，GetDataTable 按公司缓存的
+            // "Dt.<表名>.<companyId>.<0|1>" 键在参数变更后不会失效；同时清理 Parameter:<表名>: 前缀的键值缓存。
+            var result = base.RemoveCache();
             var cacheKey = "Dt." + CurrentTableName;
             var cacheKeyTree = "Dt." + CurrentTableName + ".List";
-            if (UserInfo != null)
-            {
-                //cacheKey += "." + UserInfo.CompanyId;
-                //cacheKeyTree = "Dt." + UserInfo.SystemCode + ".ModuleTree";
-            }
 
             CacheUtil.Remove(cacheKeyTree);
-            result = CacheUtil.Remove(cacheKey);
+            CacheUtil.RemoveByRegex("^Parameter:" + Regex.Escape(CurrentTableName) + ":");
+            if (CacheUtil.Remove(cacheKey))
+            {
+                result = true;
+            }
             return result;
         }
         #endregion

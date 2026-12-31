@@ -63,8 +63,11 @@ namespace DotNet.Business
 
             if (id > 0)
             {
+                // 修复：调用方（AfterUpdate/Leave/Logon/GetEmailByCache）与 SetCache 均按 UserId 读写 "UserContact:<UserId>"，
+                // 但原实现缓存未命中时却用 GetEntity(id) 按主键查询，Id != UserId 时取到错误甚至空实体；
+                // 现统一按 UserId 查询，与缓存键语义一致。
                 var key = "UserContact:" + id;
-                result = CacheUtil.Cache(key, () => new BaseUserContactManager().GetEntity(id), true);
+                result = CacheUtil.Cache(key, () => new BaseUserContactManager().GetEntityByUserId(id), true);
             }
 
             return result;

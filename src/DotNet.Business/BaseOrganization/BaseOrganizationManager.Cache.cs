@@ -62,7 +62,8 @@ namespace DotNet.Business
 
             if (!string.IsNullOrWhiteSpace(key))
             {
-                CacheUtil.Get<BaseOrganizationEntity>(key);
+                // 修复：原实现调用 CacheUtil.Get 后丢弃返回值，方法恒返回 null
+                result = CacheUtil.Get<BaseOrganizationEntity>(key);
             }
 
             return result;
@@ -83,11 +84,14 @@ namespace DotNet.Business
 
                 // key = "OrganizationByCode:" + entity.Code;
                 key = "OBC:" + entity.Code;
-                CacheUtil.Set<string>(key, entity.Id.ToString());
+                // 修复：OBC:/OBN: 的读取方 GetEntityByCodeByCache / GetEntityByNameByCache 期望缓存的是实体，
+                // 原实现写入的是 string 类型的主键，读取时强转 BaseOrganizationEntity 必抛 InvalidCastException
+                // （被 CacheUtil 吞掉后每次仍回查数据库并刷异常日志）。统一改为写入实体。
+                CacheUtil.Set<BaseOrganizationEntity>(key, entity);
 
                 //key = "OrganizationByName:" + entity.Name;
                 key = "OBN:" + entity.Name;
-                CacheUtil.Set<string>(key, entity.Id.ToString());
+                CacheUtil.Set<BaseOrganizationEntity>(key, entity);
             }
         }
 
@@ -405,9 +409,6 @@ namespace DotNet.Business
                 // 获取上级的上级，一直进行循环，在缓存里进行计算，提高效率
                 startId = GetParentIdByCache(startId);
             }
-
-            // 输出到屏幕看看运行效果如何？心里有个数
-            Console.WriteLine(score + " " + organization);
         }
 
         private static BaseOrganizationEntity GetOrganizationEntity(IDataReader dataReader)
